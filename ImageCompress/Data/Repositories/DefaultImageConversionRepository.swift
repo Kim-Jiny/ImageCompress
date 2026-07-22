@@ -5,82 +5,78 @@
 //  Created by Clean Architecture
 //
 
-import UIKit
+import Foundation
 import Photos
-import UniformTypeIdentifiers
 
 /// 이미지 변환 Repository 구현체
-/// Data Layer - UIKit을 사용한 실제 이미지 변환 처리
+/// Data Layer - 실제 변환은 ImageProcessingRepository(ImageIO)에 위임한다.
 final class DefaultImageConversionRepository: ImageConversionRepository {
 
-    // MARK: - ImageConversionRepository
-    func isHEIC(data: Data) -> Bool {
-        // HEIC 파일 시그니처 확인
-        guard data.count >= 12 else { return false }
+    private let processingRepository: ImageProcessingRepository
 
-        // ftyp box 확인
-        let ftypRange = data[4..<8]
-        let ftypString = String(data: ftypRange, encoding: .ascii)
-
-        if ftypString == "ftyp" {
-            let brandRange = data[8..<12]
-            let brandString = String(data: brandRange, encoding: .ascii)
-            return brandString == "heic" || brandString == "heix" || brandString == "mif1"
-        }
-
-        // CGImageSource로 타입 확인
-        if let source = CGImageSourceCreateWithData(data as CFData, nil),
-           let type = CGImageSourceGetType(source) as String? {
-            return type == "public.heic" || type == "public.heif"
-        }
-
-        return false
+    init(processingRepository: ImageProcessingRepository = DefaultImageProcessingRepository()) {
+        self.processingRepository = processingRepository
     }
+
+    // MARK: - ImageConversionRepository
 
     func convert(
         imageData: Data,
         to format: ImageFormat,
-        quality: Double
+        quality: ImageQuality
     ) -> Result<Data, Error> {
-        guard let image = UIImage(data: imageData) else {
+
+        guard let size = processingRepository.getImageSize(from: imageData) else {
             return .failure(ImageConversionError.invalidImageData)
         }
 
-        let convertedData: Data?
-
-        switch format {
-        case .jpeg:
-            convertedData = image.jpegData(compressionQuality: quality)
-        case .png:
-            convertedData = image.pngData()
+        // 크기는 그대로 두고 포맷/품질만 바꾼다.
+        switch processingRepository.compress(imageData, quality: quality, size: size, format: format) {
+        case .success(let data):
+            return .success(data)
+        case .failure(let error):
+            return .failure(error == .invalidImageData
+                            ? ImageConversionError.invalidImageData
+                            : ImageConversionError.conversionFailed)
         }
-
-        guard let data = convertedData else {
-            return .failure(ImageConversionError.conversionFailed)
-        }
-
-        return .success(data)
     }
 
     func saveToPhotoLibrary(
         imageData: Data,
+        filename: String,
         completion: @escaping (Result<Void, Error>) -> Void
     ) {
-        guard let image = UIImage(data: imageData) else {
-            completion(.failure(ImageConversionError.invalidImageData))
+        guard !imageData.isEmpty else {
+            finishOnMain(completion, .failure(ImageConversionError.invalidImageData))
+            return
+        }
+
+        guard PHPhotoLibrary.authorizationStatus(for: .addOnly) != .denied else {
+            finishOnMain(completion, .failure(ImageConversionError.permissionDenied))
             return
         }
 
         PHPhotoLibrary.shared().performChanges {
-            PHAssetCreationRequest.creationRequestForAsset(from: image)
-        } completionHandler: { success, error in
-            DispatchQueue.main.async {
-                if success {
-                    completion(.success(()))
-                } else {
-                    completion(.failure(error ?? ImageConversionError.saveFailed))
-                }
-            }
+            let request = PHAssetCreationRequest.forAsset()
+            let options = PHAssetResourceCreationOptions()
+            options.originalFilename = filename
+            // 변환된 바이트를 그대로 기록해야 변환 결과(포맷/용량)가 보존된다.
+            request.addResource(with: .photo, data: imageData, options: options)
+        } completionHandler: { [weak self] success, error in
+            self?.finishOnMain(completion, success ? .success(()) : .failure(error ?? ImageConversionError.saveFailed))
+        }
+    }
+
+    // MARK: - Private
+
+    private func finishOnMain(
+        _ completion: @escaping (Result<Void, Error>) -> Void,
+        _ result: Result<Void, Error>
+    ) {
+        if Thread.isMainThread {
+            completion(result)
+        } else {
+            DispatchQueue.main.async { completion(result) }
         }
     }
 }

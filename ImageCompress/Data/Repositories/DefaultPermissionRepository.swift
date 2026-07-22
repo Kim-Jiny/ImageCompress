@@ -13,33 +13,15 @@ import Foundation
 final class DefaultPermissionRepository: PermissionRepository {
 
     // MARK: - Dependencies
-    private let cameraPermissionDataSource: CameraPermissionDataSourceProtocol
     private let photoLibraryPermissionDataSource: PhotoLibraryPermissionDataSourceProtocol
 
     // MARK: - Init
-    init(
-        cameraPermissionDataSource: CameraPermissionDataSourceProtocol,
-        photoLibraryPermissionDataSource: PhotoLibraryPermissionDataSourceProtocol
-    ) {
-        self.cameraPermissionDataSource = cameraPermissionDataSource
+    init(photoLibraryPermissionDataSource: PhotoLibraryPermissionDataSourceProtocol) {
         self.photoLibraryPermissionDataSource = photoLibraryPermissionDataSource
     }
 
     // MARK: - PermissionRepository
-    func requestCameraPermission(completion: @escaping (Bool) -> Void) {
-        cameraPermissionDataSource.requestPermissionCamera(completion: completion)
-    }
-
     func requestPhotoLibraryAddOnlyPermission(completion: @escaping (Bool) -> Void) {
-        photoLibraryPermissionDataSource.requestPermissionAndSaveImage(completion: completion)
-    }
-
-    func requestPhotoLibraryPermission(completion: @escaping (Bool) -> Void) {
-        photoLibraryPermissionDataSource.requestPermissionPhotoLibrary(completion: completion)
+        photoLibraryPermissionDataSource.requestAddOnlyPermission(completion: completion)
     }
 }
-
-// MARK: - Legacy Support (Deprecated)
-/// 기존 코드 호환을 위한 타입 별칭 - 추후 제거 예정
-@available(*, deprecated, renamed: "DefaultPermissionRepository")
-typealias PermissionRepositoryImpl = DefaultPermissionRepository

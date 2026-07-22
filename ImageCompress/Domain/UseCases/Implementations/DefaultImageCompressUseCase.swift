@@ -15,6 +15,9 @@ final class DefaultImageCompressUseCase: ImageCompressUseCase {
     private let imageProcessingRepository: ImageProcessingRepository
     private let settingsRepository: SettingsRepository
 
+    /// 이미지 처리 전용 직렬 큐. 여러 장을 동시에 디코딩하면 메모리 피크가 겹쳐 강제 종료로 이어진다.
+    private let processingQueue = DispatchQueue(label: "com.imagecompress.processing", qos: .userInitiated)
+
     // MARK: - Init
     init(
         imageProcessingRepository: ImageProcessingRepository,
@@ -25,34 +28,25 @@ final class DefaultImageCompressUseCase: ImageCompressUseCase {
     }
 
     // MARK: - ImageCompressUseCase
-    func adjustQuality(_ image: CompressedImage, quality: ImageQuality) -> Result<CompressedImage, ImageProcessingError> {
+
+    func process(
+        _ image: CompressedImage,
+        qualityLevel: Int,
+        sizeLevel: Int
+    ) -> Result<CompressedImage, ImageProcessingError> {
+
+        let quality = ImageQuality.from(level: qualityLevel)
         let format = settingsRepository.imageFormat
+
+        guard let originalSize = imageProcessingRepository.getImageSize(from: image.originalData) else {
+            return .failure(.invalidImageData)
+        }
+
+        let targetSize = originalSize.scaled(by: ImageSize.scaleFactor(for: sizeLevel))
 
         let result = imageProcessingRepository.compress(
             image.originalData,
             quality: quality,
-            size: image.size,
-            format: format
-        )
-
-        switch result {
-        case .success(let data):
-            var updated = image
-            updated.compressedData = data
-            updated.quality = quality
-            updated.format = format
-            return .success(updated)
-        case .failure(let error):
-            return .failure(error)
-        }
-    }
-
-    func resize(_ image: CompressedImage, targetSize: ImageSize) -> Result<CompressedImage, ImageProcessingError> {
-        let format = settingsRepository.imageFormat
-
-        let result = imageProcessingRepository.compress(
-            image.originalData,
-            quality: image.quality,
             size: targetSize,
             format: format
         )
@@ -61,23 +55,47 @@ final class DefaultImageCompressUseCase: ImageCompressUseCase {
         case .success(let data):
             var updated = image
             updated.compressedData = data
+            updated.quality = quality
             updated.size = targetSize
             updated.format = format
             return .success(updated)
+
         case .failure(let error):
             return .failure(error)
         }
     }
 
-    func resize(_ image: CompressedImage, level: Int) -> Result<CompressedImage, ImageProcessingError> {
-        // 원본 이미지에서 크기 추출
-        guard let originalSize = imageProcessingRepository.getImageSize(from: image.originalData) else {
-            return .failure(.invalidImageData)
+    func process(
+        _ images: [CompressedImage],
+        qualityLevel: Int,
+        sizeLevel: Int,
+        completion: @escaping ([CompressedImage]) -> Void
+    ) {
+        guard !images.isEmpty else {
+            DispatchQueue.main.async { completion([]) }
+            return
         }
 
-        let scaleFactor = ImageSize.scaleFactor(for: level)
-        let targetSize = originalSize.scaled(by: scaleFactor)
+        processingQueue.async { [weak self] in
+            guard let self else { return }
 
-        return resize(image, targetSize: targetSize)
+            var output: [CompressedImage] = []
+            output.reserveCapacity(images.count)
+
+            for image in images {
+                // 장마다 풀에서 비우지 않으면 디코딩 버퍼가 루프가 끝날 때까지 쌓인다.
+                autoreleasepool {
+                    switch self.process(image, qualityLevel: qualityLevel, sizeLevel: sizeLevel) {
+                    case .success(let updated):
+                        output.append(updated)
+                    case .failure:
+                        // 실패한 장은 직전 상태를 유지해 개수/순서를 보존한다.
+                        output.append(image)
+                    }
+                }
+            }
+
+            DispatchQueue.main.async { completion(output) }
+        }
     }
 }

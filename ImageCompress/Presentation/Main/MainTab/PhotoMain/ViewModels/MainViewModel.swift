@@ -10,9 +10,20 @@ import Foundation
 import UIKit
 
 // MARK: - Actions (Coordinator에서 처리할 액션 정의)
+
 struct MainViewModelActions {
     var onRequestImagePicker: (() -> Void)?
     var onShareImage: ((Data) -> Void)?
+}
+
+/// 저장 요청 결과
+enum SaveOutcome {
+    case success(count: Int)
+    case partial(saved: Int, total: Int)
+    case permissionDenied
+    case failed
+    /// 저장할 이미지가 없음
+    case nothingToSave
 }
 
 // MARK: - MainViewModel의 Input, Output 정의
@@ -21,39 +32,36 @@ struct MainViewModelActions {
 protocol MainViewModelInput {
     func viewDidLoad()
     func openAppSettings()
-    func checkPhotoLibraryOnlyAddPermission()
-    func checkPhotoLibraryPermission()
     func loadLatestVersion(completion: @escaping (String?) -> Void)
     func openImagePicker(_ sender: UIViewController)
-    func shareImage(_ sender: UIViewController)
+    func shareCurrentImage(from sender: UIViewController)
+
+    /// 권한 확인 → 전체 저장까지 처리한다. completion은 메인 스레드에서 한 번만 호출된다.
+    func save(completion: @escaping (SaveOutcome) -> Void)
+
+    func changeQuality(level: Int)
+    func changeSize(level: Int)
+
+    func selectImage(at index: Int)
+    func removeImage(at index: Int)
+    func removeAllImages()
+
     func formatImageDate(_ date: Date) -> String?
-    func imageSave(completion: @escaping (Bool) -> Void)
-    func changeImageQuality(level: Int)
-    func changeImageSize(level: Int)
-
-    // 새 API - ImagePickerDelegate에서 호출
-    func selectImage(data: Data, name: String, metadata: [String: Any], creationDate: Date?)
-    func cancelImageSelection()
-
-    // 다중 이미지 API
-    func selectCurrentImageAt(index: Int)
-    func removeImageAt(index: Int)
 }
 
 /// Output 프로토콜: 뷰모델에서 뷰로 전달될 데이터들
 protocol MainViewModelOutput {
-    var error: Observable<String> { get }
-    var photoLibraryPermission: Observable<Bool?> { get }
-    var photoLibraryOnlyAddPermission: Observable<Bool?> { get }
-    var selectedImg: Observable<ImageWithMetadata?> { get }
+    /// 선택된 이미지 목록. 항상 사용자가 고른 순서를 유지한다.
+    var images: Observable<[CompressedImage]> { get }
+    /// 현재 보고 있는 이미지의 인덱스
+    var currentIndex: Observable<Int> { get }
+    /// 현재 보고 있는 이미지 (없으면 nil)
     var currentImage: Observable<CompressedImage?> { get }
-    var needReset: Observable<Void?> { get }
-    var isDownloadSuccess: Bool { get set }
-
-    // 다중 이미지 지원
-    var selectedImages: Observable<[CompressedImage]> { get }
-    var currentImageIndex: Observable<Int> { get }
-    var totalImageCount: Observable<Int> { get }
+    /// 백그라운드 재압축 진행 여부
+    var isProcessing: Observable<Bool> { get }
+    /// 세그먼트 선택 상태 (새 이미지를 고르면 0으로 초기화된다)
+    var qualityLevel: Observable<Int> { get }
+    var sizeLevel: Observable<Int> { get }
 }
 
 /// MainViewModel 타입: Input과 Output을 모두 결합한 타입
@@ -63,47 +71,48 @@ typealias MainViewModel = MainViewModelInput & MainViewModelOutput
 
 final class DefaultMainViewModel: NSObject, MainViewModel {
 
-    // MARK: - Dependencies (필수 의존성들)
+    // MARK: - Dependencies
     private let imageCompressUseCase: ImageCompressUseCase
     private let imageSaveUseCase: ImageSaveUseCase
     private let permissionUseCase: PermissionUseCase
     private let fetchAppVersionUseCase: FetchAppVersionUseCase
     private let imageProcessingRepository: ImageProcessingRepository
     private var actions: MainViewModelActions?
-    private let mainQueue: DispatchQueueType
 
-    // Legacy UseCase (기존 호환용)
-    private var legacyImageUseCase: ImageUseCase?
-
-    // ImagePicker 코디네이터
     private var imagePickerCoordinator: ImagePickerCoordinator?
 
-    // MARK: - Output (출력 프로퍼티)
-    let error: Observable<String> = Observable("")
-    let photoLibraryPermission: Observable<Bool?> = Observable(nil)
-    let photoLibraryOnlyAddPermission: Observable<Bool?> = Observable(nil)
-    var selectedImg: Observable<ImageWithMetadata?> = Observable(nil)
-    var currentImage: Observable<CompressedImage?> = Observable(nil)
-    var needReset: Observable<Void?> = Observable(nil)
-    var isDownloadSuccess: Bool = false
+    // MARK: - Output
+    let images: Observable<[CompressedImage]> = Observable([])
+    let currentIndex: Observable<Int> = Observable(0)
+    let currentImage: Observable<CompressedImage?> = Observable(nil)
+    let isProcessing: Observable<Bool> = Observable(false)
+    let qualityLevel: Observable<Int> = Observable(0)
+    let sizeLevel: Observable<Int> = Observable(0)
 
-    // 다중 이미지 지원
-    var selectedImages: Observable<[CompressedImage]> = Observable([])
-    var currentImageIndex: Observable<Int> = Observable(0)
-    var totalImageCount: Observable<Int> = Observable(0)
+    // MARK: - Private State
 
-    // 다중 이미지 설정 (이미지 선택 개수 제한)
-    private let maxImageSelection: Int = 20
+    /// 이미지 선택 개수 제한
+    private let maxImageSelection = 20
 
-    // MARK: - Init (새 클린 아키텍처용)
+    /// 세그먼트를 빠르게 연타하면 백그라운드 작업이 여러 개 겹친다.
+    /// 가장 마지막 요청의 결과만 반영하기 위한 토큰.
+    private var processingToken = 0
+
+    private lazy var dateFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.dateStyle = .medium
+        formatter.timeStyle = .short
+        return formatter
+    }()
+
+    // MARK: - Init
     init(
         imageCompressUseCase: ImageCompressUseCase,
         imageSaveUseCase: ImageSaveUseCase,
         permissionUseCase: PermissionUseCase,
         fetchAppVersionUseCase: FetchAppVersionUseCase,
         imageProcessingRepository: ImageProcessingRepository,
-        actions: MainViewModelActions? = nil,
-        mainQueue: DispatchQueueType = DispatchQueue.main
+        actions: MainViewModelActions? = nil
     ) {
         self.imageCompressUseCase = imageCompressUseCase
         self.imageSaveUseCase = imageSaveUseCase
@@ -111,369 +120,188 @@ final class DefaultMainViewModel: NSObject, MainViewModel {
         self.fetchAppVersionUseCase = fetchAppVersionUseCase
         self.imageProcessingRepository = imageProcessingRepository
         self.actions = actions
-        self.mainQueue = mainQueue
         super.init()
     }
+}
 
-    // MARK: - Legacy Init (기존 호환용)
-    convenience init(
-        imageUseCase: ImageUseCase,
-        permissionUseCase: PermissionUseCase,
-        fetchAppVersionUseCase: FetchAppVersionUseCase,
-        actions: MainViewModelActions? = nil,
-        mainQueue: DispatchQueueType = DispatchQueue.main
-    ) {
-        // 기본 Repository 생성
-        let imageProcessingRepository = DefaultImageProcessingRepository()
-        let settingsRepository = DefaultSettingsRepository()
-        let imageRepository = DefaultImageRepository()
+// MARK: - Input
 
-        self.init(
-            imageCompressUseCase: DefaultImageCompressUseCase(
-                imageProcessingRepository: imageProcessingRepository,
-                settingsRepository: settingsRepository
-            ),
-            imageSaveUseCase: DefaultImageSaveUseCase(
-                imageRepository: imageRepository,
-                imageProcessingRepository: imageProcessingRepository
-            ),
-            permissionUseCase: permissionUseCase,
-            fetchAppVersionUseCase: fetchAppVersionUseCase,
-            imageProcessingRepository: imageProcessingRepository,
-            actions: actions,
-            mainQueue: mainQueue
-        )
-        self.legacyImageUseCase = imageUseCase
-    }
+extension DefaultMainViewModel {
 
-    // MARK: - Private Methods
-    private func load() {
-        // 초기화 로직
-    }
-
-    private func handle(error: Error) {
-        self.error.value = error.localizedDescription
-    }
-
-    // MARK: - Permissions Check
+    func viewDidLoad() {}
 
     func openAppSettings() {
         permissionUseCase.openAppSettings()
     }
 
-    func checkPhotoLibraryPermission() {
-        permissionUseCase.checkPhotoLibraryPermission { [weak self] isPermission in
-            self?.photoLibraryPermission.value = isPermission
-        }
-    }
-
-    func checkPhotoLibraryOnlyAddPermission() {
-        permissionUseCase.checkPhotoLibraryAddOnlyPermission { [weak self] isPermission in
-            self?.photoLibraryOnlyAddPermission.value = isPermission
-        }
-    }
-
-    // MARK: - App Setting
-
     func loadLatestVersion(completion: @escaping (String?) -> Void) {
         fetchAppVersionUseCase.execute { latestVersion in
-            completion(latestVersion)
+            if Thread.isMainThread {
+                completion(latestVersion)
+            } else {
+                DispatchQueue.main.async { completion(latestVersion) }
+            }
         }
     }
-}
 
-// MARK: - Input (뷰 이벤트 처리)
-
-extension DefaultMainViewModel {
-
-    func viewDidLoad() {
-        load()
-    }
-
-    // ImagePicker 열기 (다중 이미지 지원)
+    /// PHPicker는 사진 라이브러리 권한이 필요 없다. 권한 확인 없이 곧바로 띄운다.
     func openImagePicker(_ sender: UIViewController) {
-        DispatchQueue.main.async { [weak self] in
-            guard let self = self else { return }
-            self.imagePickerCoordinator = ImagePickerCoordinator(
-                presenter: sender,
-                maxSelection: self.maxImageSelection
-            )
-            self.imagePickerCoordinator?.delegate = self
-            self.imagePickerCoordinator?.presentPicker()
-        }
+        let coordinator = ImagePickerCoordinator(presenter: sender, maxSelection: maxImageSelection)
+        coordinator.delegate = self
+        imagePickerCoordinator = coordinator
+        coordinator.presentPicker()
     }
 
-    // Image 공유하기
-    func shareImage(_ sender: UIViewController) {
-        // 새 API 우선
-        if let image = currentImage.value {
-            guard let uiImage = UIImage(data: image.compressedData) else {
-                print("공유할 이미지가 없습니다.")
-                return
-            }
+    func shareCurrentImage(from sender: UIViewController) {
+        guard let image = currentImage.value else { return }
 
-            let activityViewController = UIActivityViewController(activityItems: [uiImage], applicationActivities: nil)
+        // UIImage로 공유하면 시스템이 다시 인코딩해 압축 결과가 사라진다.
+        // 압축된 바이트를 임시 파일로 써서 파일 자체를 공유한다.
+        guard let url = writeTemporaryFile(for: image) else { return }
 
-            if let popoverController = activityViewController.popoverPresentationController {
-                popoverController.sourceView = sender.view
-            }
-
-            sender.present(activityViewController, animated: true)
-            return
-        }
-
-        // Legacy 지원
-        guard let shareImg = selectedImg.value, let image = UIImage(data: shareImg.imgData) else {
-            print("공유할 이미지가 없습니다.")
-            return
-        }
-
-        let activityViewController = UIActivityViewController(activityItems: [image], applicationActivities: nil)
-
-        if let popoverController = activityViewController.popoverPresentationController {
-            popoverController.sourceView = sender.view
+        let activityViewController = UIActivityViewController(activityItems: [url], applicationActivities: nil)
+        if let popover = activityViewController.popoverPresentationController {
+            popover.sourceView = sender.view
+            popover.sourceRect = CGRect(
+                x: sender.view.bounds.midX,
+                y: sender.view.bounds.midY,
+                width: 0,
+                height: 0
+            )
+            popover.permittedArrowDirections = []
         }
 
         sender.present(activityViewController, animated: true)
     }
 
-    func formatImageDate(_ date: Date) -> String? {
-        let outputDateFormatter = DateFormatter()
-        outputDateFormatter.dateStyle = .medium
-        outputDateFormatter.timeStyle = .short
-        return outputDateFormatter.string(from: date)
-    }
+    func save(completion: @escaping (SaveOutcome) -> Void) {
+        let targets = images.value
 
-    func imageSave(completion: @escaping (Bool) -> Void) {
-        let images = selectedImages.value
-
-        // 다중 이미지 저장
-        if !images.isEmpty {
-            saveMultipleImages(images, completion: completion)
+        guard !targets.isEmpty else {
+            completion(.nothingToSave)
             return
         }
 
-        // 단일 이미지 저장 (하위 호환)
-        if let image = currentImage.value {
-            imageSaveUseCase.save(image) { result in
-                switch result {
-                case .success:
-                    completion(true)
-                case .failure(let error):
-                    print(error)
-                    completion(false)
-                }
+        permissionUseCase.checkPhotoLibraryAddOnlyPermission { [weak self] granted in
+            guard let self else { return }
+
+            guard granted else {
+                completion(.permissionDenied)
+                return
             }
-            return
-        }
 
-        // Legacy 지원
-        if let img = selectedImg.value {
-            legacyImageUseCase?.saveImage(img) { result in
-                switch result {
-                case .success(let success):
-                    completion(success)
-                case .failure(let failure):
-                    print(failure.localizedDescription)
-                    completion(false)
-                }
-            }
-        }
-    }
-
-    private func saveMultipleImages(_ images: [CompressedImage], completion: @escaping (Bool) -> Void) {
-        let group = DispatchGroup()
-        var allSuccess = true
-
-        for image in images {
-            group.enter()
-            imageSaveUseCase.save(image) { result in
-                defer { group.leave() }
-                if case .failure(let error) = result {
-                    print("이미지 저장 실패: \(error)")
-                    allSuccess = false
-                }
-            }
-        }
-
-        group.notify(queue: .main) {
-            completion(allSuccess)
-        }
-    }
-
-    func changeImageQuality(level: Int) {
-        let quality = ImageQuality.from(level: level)
-
-        // 다중 이미지 처리
-        if !selectedImages.value.isEmpty {
-            var updatedImages: [CompressedImage] = []
-            for image in selectedImages.value {
-                if case .success(let updated) = imageCompressUseCase.adjustQuality(image, quality: quality) {
-                    updatedImages.append(updated)
+            self.imageSaveUseCase.saveAll(targets) { result in
+                if result.isCompleteSuccess {
+                    completion(.success(count: result.savedCount))
+                } else if result.savedCount > 0 {
+                    completion(.partial(saved: result.savedCount, total: result.total))
                 } else {
-                    updatedImages.append(image)
+                    completion(.failed)
                 }
             }
-            selectedImages.value = updatedImages
-            totalImageCount.value = updatedImages.count
-
-            // 현재 선택된 이미지 업데이트
-            let index = currentImageIndex.value
-            if index < updatedImages.count {
-                currentImage.value = updatedImages[index]
-                syncToLegacy(from: updatedImages[index])
-            }
-            return
-        }
-
-        // 단일 이미지 (하위 호환)
-        if let image = currentImage.value {
-            let result = imageCompressUseCase.adjustQuality(image, quality: quality)
-            if case .success(let updated) = result {
-                currentImage.value = updated
-                syncToLegacy(from: updated)
-            }
-            return
-        }
-
-        // Legacy 지원
-        guard let data = selectedImg.value else { return }
-        let qualities: [CGFloat] = [1, 0.5, 0.3, 0]
-        guard level < qualities.count else { return }
-        selectedImg.value = legacyImageUseCase?.adjustImageQuality(data, quality: qualities[level])
-    }
-
-    func changeImageSize(level: Int) {
-        // 다중 이미지 처리
-        if !selectedImages.value.isEmpty {
-            var updatedImages: [CompressedImage] = []
-            for image in selectedImages.value {
-                if case .success(let updated) = imageCompressUseCase.resize(image, level: level) {
-                    updatedImages.append(updated)
-                } else {
-                    updatedImages.append(image)
-                }
-            }
-            selectedImages.value = updatedImages
-            totalImageCount.value = updatedImages.count
-
-            // 현재 선택된 이미지 업데이트
-            let index = currentImageIndex.value
-            if index < updatedImages.count {
-                currentImage.value = updatedImages[index]
-                syncToLegacy(from: updatedImages[index])
-            }
-            return
-        }
-
-        // 단일 이미지 (하위 호환)
-        if let image = currentImage.value {
-            let result = imageCompressUseCase.resize(image, level: level)
-            if case .success(let updated) = result {
-                currentImage.value = updated
-                syncToLegacy(from: updated)
-            }
-            return
-        }
-
-        // Legacy 지원
-        guard let data = selectedImg.value, let img = UIImage(data: data.originImgData) else { return }
-        let factors: [CGFloat] = [1, 0.75, 0.5, 0.25]
-        guard level < factors.count else { return }
-        let targetSize = CGSize(
-            width: img.size.width * factors[level],
-            height: img.size.height * factors[level]
-        )
-        selectedImg.value = legacyImageUseCase?.resizeImage(data, targetSize: targetSize)
-    }
-
-    // MARK: - 다중 이미지 API
-
-    func selectCurrentImageAt(index: Int) {
-        guard index >= 0 && index < selectedImages.value.count else { return }
-        currentImageIndex.value = index
-        let image = selectedImages.value[index]
-        currentImage.value = image
-        syncToLegacy(from: image)
-    }
-
-    func removeImageAt(index: Int) {
-        guard index >= 0 && index < selectedImages.value.count else { return }
-
-        var images = selectedImages.value
-        images.remove(at: index)
-        selectedImages.value = images
-        totalImageCount.value = images.count
-
-        if images.isEmpty {
-            // 모든 이미지 제거됨
-            currentImage.value = nil
-            selectedImg.value = nil
-            currentImageIndex.value = 0
-        } else {
-            // 현재 인덱스 조정
-            let newIndex = min(currentImageIndex.value, images.count - 1)
-            currentImageIndex.value = newIndex
-            let image = images[newIndex]
-            currentImage.value = image
-            syncToLegacy(from: image)
         }
     }
 
-    // MARK: - New API (ImagePickerDelegate에서 호출)
+    func changeQuality(level: Int) {
+        guard qualityLevel.value != level else { return }
+        qualityLevel.value = level
+        reprocessAll()
+    }
 
-    func selectImage(data: Data, name: String, metadata: [String: Any], creationDate: Date?) {
-        needReset.value = ()
+    func changeSize(level: Int) {
+        guard sizeLevel.value != level else { return }
+        sizeLevel.value = level
+        reprocessAll()
+    }
 
-        guard let size = imageProcessingRepository.getImageSize(from: data) else {
-            selectedImg.value = nil
+    func selectImage(at index: Int) {
+        guard images.value.indices.contains(index) else { return }
+        currentIndex.value = index
+        currentImage.value = images.value[index]
+    }
+
+    func removeImage(at index: Int) {
+        guard images.value.indices.contains(index) else { return }
+
+        var updated = images.value
+        updated.remove(at: index)
+        images.value = updated
+
+        if updated.isEmpty {
+            currentIndex.value = 0
             currentImage.value = nil
             return
         }
 
-        // 새 Entity 생성
-        let compressedImage = CompressedImage(
-            name: name,
-            originalData: data,
-            compressedData: data,
-            metadata: ImageMetadata(creationDate: creationDate, properties: metadata),
-            size: size,
-            quality: .original,
-            format: .jpeg
-        )
-        currentImage.value = compressedImage
-
-        // Legacy Entity 동기화
-        let legacyImage = ImageWithMetadata(
-            imgName: name,
-            originImgData: data,
-            imgData: data,
-            metaData: metadata,
-            asset: nil,
-            imgSize: CGSize(width: size.width, height: size.height),
-            imgQuality: 1
-        )
-        selectedImg.value = legacyImage
+        let newIndex = min(currentIndex.value, updated.count - 1)
+        currentIndex.value = newIndex
+        currentImage.value = updated[newIndex]
     }
 
-    func cancelImageSelection() {
-        selectedImg.value = nil
+    func removeAllImages() {
+        processingToken &+= 1
+        images.value = []
+        currentIndex.value = 0
         currentImage.value = nil
+        isProcessing.value = false
     }
 
-    // MARK: - Private Helpers
+    func formatImageDate(_ date: Date) -> String? {
+        dateFormatter.string(from: date)
+    }
+}
 
-    private func syncToLegacy(from image: CompressedImage) {
-        let legacyImage = ImageWithMetadata(
-            imgName: image.name,
-            originImgData: image.originalData,
-            imgData: image.compressedData,
-            metaData: image.metadata.properties,
-            asset: nil,
-            imgSize: CGSize(width: image.size.width, height: image.size.height),
-            imgQuality: CGFloat(image.quality.rawValue)
-        )
-        selectedImg.value = legacyImage
+// MARK: - Private Helpers
+
+private extension DefaultMainViewModel {
+
+    /// 현재 (품질, 크기) 조합으로 전체 이미지를 백그라운드에서 다시 만든다.
+    func reprocessAll() {
+        let targets = images.value
+        guard !targets.isEmpty else { return }
+
+        processingToken &+= 1
+        let token = processingToken
+        isProcessing.value = true
+
+        imageCompressUseCase.process(
+            targets,
+            qualityLevel: qualityLevel.value,
+            sizeLevel: sizeLevel.value
+        ) { [weak self] updated in
+            guard let self else { return }
+            // 더 최신 요청이 이미 시작됐다면 이 결과는 버린다.
+            guard token == self.processingToken else { return }
+
+            self.isProcessing.value = false
+            self.images.value = updated
+
+            let index = min(self.currentIndex.value, max(0, updated.count - 1))
+            self.currentIndex.value = index
+            self.currentImage.value = updated.indices.contains(index) ? updated[index] : nil
+        }
+    }
+
+    /// 공유용 임시 파일을 만든다. 이전 공유 파일은 정리한다.
+    func writeTemporaryFile(for image: CompressedImage) -> URL? {
+        let fileManager = FileManager.default
+        let directory = fileManager.temporaryDirectory.appendingPathComponent("share", isDirectory: true)
+
+        try? fileManager.removeItem(at: directory)
+        guard (try? fileManager.createDirectory(at: directory, withIntermediateDirectories: true)) != nil else {
+            return nil
+        }
+
+        let base = (image.name as NSString).deletingPathExtension
+        let name = base.isEmpty ? "image" : base
+        let url = directory.appendingPathComponent("\(name).\(image.format.fileExtension)")
+
+        do {
+            try image.compressedData.write(to: url, options: .atomic)
+            return url
+        } catch {
+            return nil
+        }
     }
 }
 
@@ -481,52 +309,47 @@ extension DefaultMainViewModel {
 
 extension DefaultMainViewModel: ImagePickerDelegate {
 
-    func didSelectImage(_ imageData: Data, name: String, metadata: [String : Any], creationDate: Date?) {
-        selectImage(data: imageData, name: name, metadata: metadata, creationDate: creationDate)
-    }
+    func imagePicker(_ coordinator: ImagePickerCoordinator, didPick pickedImages: [PickedImage]) {
+        // 새로 고른 이미지는 항상 원본 상태에서 시작한다.
+        qualityLevel.value = 0
+        sizeLevel.value = 0
+        processingToken &+= 1
 
-    func didSelectImages(_ images: [SelectedImageInfo]) {
-        needReset.value = ()
+        var newImages: [CompressedImage] = []
+        newImages.reserveCapacity(pickedImages.count)
 
-        var compressedImages: [CompressedImage] = []
+        for picked in pickedImages {
+            // 헤더만 읽으므로 전체 디코딩이 일어나지 않는다.
+            guard let size = imageProcessingRepository.getImageSize(from: picked.data) else { continue }
 
-        for imageInfo in images {
-            guard let size = imageProcessingRepository.getImageSize(from: imageInfo.data) else {
-                continue
-            }
-
-            let compressedImage = CompressedImage(
-                name: imageInfo.name,
-                originalData: imageInfo.data,
-                compressedData: imageInfo.data,
-                metadata: ImageMetadata(
-                    creationDate: imageInfo.creationDate,
-                    properties: imageInfo.metadata
-                ),
-                size: size,
-                quality: .original,
-                format: .jpeg
+            newImages.append(
+                CompressedImage(
+                    name: picked.name,
+                    originalData: picked.data,
+                    compressedData: picked.data,
+                    metadata: ImageMetadata(creationDate: picked.creationDate),
+                    size: size,
+                    quality: .original,
+                    format: .jpeg
+                )
             )
-            compressedImages.append(compressedImage)
         }
 
-        if compressedImages.isEmpty {
-            cancelImageSelection()
+        guard !newImages.isEmpty else {
+            removeAllImages()
             return
         }
 
-        // 다중 이미지 저장
-        selectedImages.value = compressedImages
-        totalImageCount.value = compressedImages.count
-        currentImageIndex.value = 0
+        self.images.value = newImages
+        currentIndex.value = 0
+        currentImage.value = newImages[0]
 
-        // 첫 번째 이미지를 현재 이미지로 설정
-        let firstImage = compressedImages[0]
-        currentImage.value = firstImage
-        syncToLegacy(from: firstImage)
+        // HEIC 원본이나 설정 포맷과 다른 입력을 곧바로 출력 포맷으로 정규화한다.
+        // (원본 품질 + 원본 크기 + 포맷 일치면 재인코딩 없이 즉시 반환된다.)
+        reprocessAll()
     }
 
-    func didCancelSelection() {
-        cancelImageSelection()
+    func imagePickerDidCancel(_ coordinator: ImagePickerCoordinator) {
+        // 선택을 취소한 경우 기존 상태를 그대로 둔다.
     }
 }

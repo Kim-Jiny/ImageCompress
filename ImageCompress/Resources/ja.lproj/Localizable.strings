@@ -20,7 +20,6 @@
 "low" = "低";
 "minimum" = "最小";
 
-"compress_notice" = "圧縮容量の推定値は正確でない場合があります。";
 "image_weight" = "画像重量";
 "image_weight_body" = "画像の重さを減らすと品質が低下する可能性があります。\n上部のプレビューで確認してください。";
 "image_size" = "画像サイズ";
@@ -51,3 +50,23 @@
 "update_new_version" = "最新バージョンに更新";
 
 "error" = "エラー";
+"heic_convert" = "HEIC変換";
+"heic_conversion_title" = "HEIC → JPEG 変換";
+"heic_conversion_desc" = "複数のHEIC画像をJPEGまたはPNGに一括変換します。";
+"select_images" = "画像を選択";
+"output_format" = "出力フォーマット";
+"image_quality" = "画質";
+"high" = "高画質";
+"convert" = "変換する";
+"save_all" = "すべて保存";
+"save_complete" = "保存完了";
+"images_saved_format" = "%d件の画像を保存しました。";
+"images_saved_partial_format" = "%2$d件中%1$d件の画像を保存しました。";
+"save_failed_body" = "画像を保存できませんでした。もう一度お試しください。";
+"heic_selection_summary_format" = "%1$d件選択 (HEIC: %2$d件) · 合計 %3$@";
+"conversion_result_format" = "%1$d件の画像を変換しました\n%2$@ → %3$@\n%4$.1f%% 削減";
+"conversion_partial_failed_format" = "%d件の画像を変換できませんでした。";
+"error_invalid_image" = "無効な画像データです。";
+"error_conversion_failed" = "画像の変換に失敗しました。";
+"error_unsupported_format" = "サポートされていない画像フォーマットです。";
+"error_save_failed" = "画像の保存に失敗しました。";

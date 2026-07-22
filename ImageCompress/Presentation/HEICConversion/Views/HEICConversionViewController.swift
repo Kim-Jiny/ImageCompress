@@ -7,7 +7,7 @@
 
 import UIKit
 
-/// HEIC 변환 화면 ViewController
+/// HEIC → JPEG/PNG 일괄 변환 화면
 final class HEICConversionViewController: UIViewController {
 
     // MARK: - Properties
@@ -18,20 +18,28 @@ final class HEICConversionViewController: UIViewController {
         adService ?? AdmobService.shared
     }
 
+    private static let byteFormatter: ByteCountFormatter = {
+        let formatter = ByteCountFormatter()
+        formatter.allowedUnits = [.useBytes, .useKB, .useMB]
+        formatter.countStyle = .file
+        return formatter
+    }()
+
     // MARK: - UI Components
+
     private lazy var scrollView: UIScrollView = {
-        let sv = UIScrollView()
-        sv.translatesAutoresizingMaskIntoConstraints = false
-        sv.showsVerticalScrollIndicator = true
-        return sv
+        let scrollView = UIScrollView()
+        scrollView.translatesAutoresizingMaskIntoConstraints = false
+        scrollView.alwaysBounceVertical = true
+        return scrollView
     }()
 
     private lazy var contentStackView: UIStackView = {
-        let sv = UIStackView()
-        sv.axis = .vertical
-        sv.spacing = 16
-        sv.translatesAutoresizingMaskIntoConstraints = false
-        return sv
+        let stackView = UIStackView()
+        stackView.axis = .vertical
+        stackView.spacing = 16
+        stackView.translatesAutoresizingMaskIntoConstraints = false
+        return stackView
     }()
 
     private lazy var adView: UIView = {
@@ -42,15 +50,16 @@ final class HEICConversionViewController: UIViewController {
 
     private lazy var titleLabel: UILabel = {
         let label = UILabel()
-        label.text = NSLocalizedString("heic_conversion_title", comment: "HEIC → JPEG 변환")
+        label.text = NSLocalizedString("heic_conversion_title", comment: "")
         label.font = .systemFont(ofSize: 24, weight: .bold)
         label.textColor = .label
+        label.numberOfLines = 0
         return label
     }()
 
     private lazy var descriptionLabel: UILabel = {
         let label = UILabel()
-        label.text = NSLocalizedString("heic_conversion_desc", comment: "여러 HEIC 이미지를 JPEG로 일괄 변환합니다.")
+        label.text = NSLocalizedString("heic_conversion_desc", comment: "")
         label.font = .systemFont(ofSize: 14)
         label.textColor = .secondaryLabel
         label.numberOfLines = 0
@@ -59,7 +68,7 @@ final class HEICConversionViewController: UIViewController {
 
     private lazy var selectButton: UIButton = {
         let button = UIButton(type: .system)
-        button.setTitle(NSLocalizedString("select_images", comment: "이미지 선택"), for: .normal)
+        button.setTitle(NSLocalizedString("select_images", comment: ""), for: .normal)
         button.setImage(UIImage(systemName: "photo.on.rectangle.angled"), for: .normal)
         button.backgroundColor = .speedMain0
         button.setTitleColor(.white, for: .normal)
@@ -77,6 +86,7 @@ final class HEICConversionViewController: UIViewController {
         label.font = .systemFont(ofSize: 14)
         label.textColor = .secondaryLabel
         label.textAlignment = .center
+        label.numberOfLines = 0
         return label
     }()
 
@@ -87,15 +97,15 @@ final class HEICConversionViewController: UIViewController {
         layout.minimumInteritemSpacing = 8
         layout.minimumLineSpacing = 8
 
-        let cv = UICollectionView(frame: .zero, collectionViewLayout: layout)
-        cv.backgroundColor = .clear
-        cv.showsHorizontalScrollIndicator = false
-        cv.register(ImageThumbnailCell.self, forCellWithReuseIdentifier: "ImageThumbnailCell")
-        cv.delegate = self
-        cv.dataSource = self
-        cv.translatesAutoresizingMaskIntoConstraints = false
-        cv.heightAnchor.constraint(equalToConstant: 90).isActive = true
-        return cv
+        let collectionView = UICollectionView(frame: .zero, collectionViewLayout: layout)
+        collectionView.backgroundColor = .clear
+        collectionView.showsHorizontalScrollIndicator = false
+        collectionView.register(ImageThumbnailCell.self, forCellWithReuseIdentifier: ImageThumbnailCell.reuseIdentifier)
+        collectionView.delegate = self
+        collectionView.dataSource = self
+        collectionView.translatesAutoresizingMaskIntoConstraints = false
+        collectionView.heightAnchor.constraint(equalToConstant: 90).isActive = true
+        return collectionView
     }()
 
     private lazy var settingsView: UIView = {
@@ -106,17 +116,20 @@ final class HEICConversionViewController: UIViewController {
     }()
 
     private lazy var formatSegment: UISegmentedControl = {
-        let segment = UISegmentedControl(items: ["JPEG", "PNG"])
+        let segment = UISegmentedControl(items: ImageFormat.allCases.map { $0.rawValue.uppercased() })
         segment.selectedSegmentIndex = 0
         segment.addTarget(self, action: #selector(formatChanged), for: .valueChanged)
         return segment
     }()
 
+    /// 세그먼트 인덱스 ↔ 품질 매핑
+    private let qualityOptions: [ImageQuality] = [.high, .normal, .low]
+
     private lazy var qualitySegment: UISegmentedControl = {
         let segment = UISegmentedControl(items: [
-            NSLocalizedString("high", comment: "고품질"),
-            NSLocalizedString("normal", comment: "보통"),
-            NSLocalizedString("low", comment: "저품질")
+            NSLocalizedString("high", comment: ""),
+            NSLocalizedString("normal", comment: ""),
+            NSLocalizedString("low", comment: "")
         ])
         segment.selectedSegmentIndex = 0
         segment.addTarget(self, action: #selector(qualityChanged), for: .valueChanged)
@@ -124,10 +137,10 @@ final class HEICConversionViewController: UIViewController {
     }()
 
     private lazy var progressView: UIProgressView = {
-        let pv = UIProgressView(progressViewStyle: .default)
-        pv.progressTintColor = .speedMain0
-        pv.isHidden = true
-        return pv
+        let progressView = UIProgressView(progressViewStyle: .default)
+        progressView.progressTintColor = .speedMain0
+        progressView.isHidden = true
+        return progressView
     }()
 
     private lazy var progressLabel: UILabel = {
@@ -151,7 +164,7 @@ final class HEICConversionViewController: UIViewController {
 
     private lazy var convertButton: UIButton = {
         let button = UIButton(type: .system)
-        button.setTitle(NSLocalizedString("convert", comment: "변환하기"), for: .normal)
+        button.setTitle(NSLocalizedString("convert", comment: ""), for: .normal)
         button.backgroundColor = .speedMain0
         button.setTitleColor(.white, for: .normal)
         button.layer.cornerRadius = 25
@@ -164,7 +177,7 @@ final class HEICConversionViewController: UIViewController {
 
     private lazy var saveButton: UIButton = {
         let button = UIButton(type: .system)
-        button.setTitle(NSLocalizedString("save_all", comment: "모두 저장"), for: .normal)
+        button.setTitle(NSLocalizedString("save_all", comment: ""), for: .normal)
         button.backgroundColor = .systemGreen
         button.setTitleColor(.white, for: .normal)
         button.layer.cornerRadius = 25
@@ -177,37 +190,42 @@ final class HEICConversionViewController: UIViewController {
     }()
 
     private lazy var buttonStackView: UIStackView = {
-        let sv = UIStackView(arrangedSubviews: [convertButton, saveButton])
-        sv.axis = .horizontal
-        sv.spacing = 12
-        sv.distribution = .fillEqually
-        return sv
+        let stackView = UIStackView(arrangedSubviews: [convertButton, saveButton])
+        stackView.axis = .horizontal
+        stackView.spacing = 12
+        stackView.distribution = .fillEqually
+        return stackView
     }()
 
     // MARK: - Lifecycle
+
     override func viewDidLoad() {
         super.viewDidLoad()
         setupUI()
         setupConstraints()
-        setupAdView()
         bind()
         viewModel.viewDidLoad()
     }
 
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        effectiveAdService.configureBanner(in: adView, from: self, type: .mainBanner)
+    }
+
     // MARK: - Setup
+
     private func setupUI() {
         view.backgroundColor = .systemBackground
 
         view.addSubview(scrollView)
         scrollView.addSubview(contentStackView)
 
-        // Settings View 내부 구성
         let formatLabel = UILabel()
-        formatLabel.text = NSLocalizedString("output_format", comment: "출력 포맷")
+        formatLabel.text = NSLocalizedString("output_format", comment: "")
         formatLabel.font = .systemFont(ofSize: 14, weight: .medium)
 
         let qualityLabel = UILabel()
-        qualityLabel.text = NSLocalizedString("image_quality", comment: "이미지 품질")
+        qualityLabel.text = NSLocalizedString("image_quality", comment: "")
         qualityLabel.font = .systemFont(ofSize: 14, weight: .medium)
 
         let settingsStack = UIStackView(arrangedSubviews: [
@@ -226,7 +244,6 @@ final class HEICConversionViewController: UIViewController {
             settingsStack.bottomAnchor.constraint(equalTo: settingsView.bottomAnchor, constant: -16)
         ])
 
-        // Content Stack에 추가
         contentStackView.addArrangedSubview(adView)
         contentStackView.addArrangedSubview(titleLabel)
         contentStackView.addArrangedSubview(descriptionLabel)
@@ -239,10 +256,9 @@ final class HEICConversionViewController: UIViewController {
         contentStackView.addArrangedSubview(resultLabel)
         contentStackView.addArrangedSubview(buttonStackView)
 
-        // 초기 상태
         collectionView.isHidden = true
         settingsView.isHidden = true
-        updateButtonState()
+        selectedCountLabel.isHidden = true
     }
 
     private func setupConstraints() {
@@ -262,53 +278,57 @@ final class HEICConversionViewController: UIViewController {
         ])
     }
 
-    private func setupAdView() {
-        effectiveAdService.configureBanner(in: adView, from: self, type: .mainBanner)
-    }
-
     private func bind() {
         viewModel.selectedImages.observe(on: self) { [weak self] images in
-            self?.updateSelectedImages(images)
+            self?.render(selectedImages: images)
         }
 
         viewModel.conversionResults.observe(on: self) { [weak self] results in
-            self?.updateConversionResults(results)
+            self?.render(results: results)
         }
 
         viewModel.conversionProgress.observe(on: self) { [weak self] progress in
-            self?.updateProgress(progress)
+            self?.render(progress: progress)
         }
 
         viewModel.isConverting.observe(on: self) { [weak self] isConverting in
-            self?.updateConvertingState(isConverting)
+            self?.render(isConverting: isConverting)
         }
 
-        viewModel.error.observe(on: self) { [weak self] errorMessage in
-            if let message = errorMessage {
-                self?.showError(message)
-            }
+        viewModel.isSaving.observe(on: self) { [weak self] isSaving in
+            self?.saveButton.isEnabled = !isSaving
+            self?.saveButton.alpha = isSaving ? 0.5 : 1.0
         }
 
-        viewModel.savedCount.observe(on: self) { [weak self] count in
-            if let count = count {
-                self?.showSaveSuccess(count: count)
-            }
+        // 1회성 이벤트는 클로저로 받는다. (Observable이면 화면 재진입 시 지난 알럿이 다시 뜬다)
+        viewModel.onError = { [weak self] message in
+            self?.showAlert(title: NSLocalizedString("error", comment: ""), message: message)
+        }
+
+        viewModel.onSaveCompleted = { [weak self] result in
+            guard let self else { return }
+            let message = result.isCompleteSuccess
+                ? String(format: NSLocalizedString("images_saved_format", comment: ""), result.savedCount)
+                : String(format: NSLocalizedString("images_saved_partial_format", comment: ""), result.savedCount, result.total)
+            self.showAlert(title: NSLocalizedString("save_complete", comment: ""), message: message)
         }
     }
 
     // MARK: - Actions
+
     @objc private func selectImagesTapped() {
         viewModel.selectImages(self)
     }
 
     @objc private func formatChanged() {
-        let format: ImageFormat = formatSegment.selectedSegmentIndex == 0 ? .jpeg : .png
-        viewModel.setOutputFormat(format)
+        let formats = ImageFormat.allCases
+        guard formats.indices.contains(formatSegment.selectedSegmentIndex) else { return }
+        viewModel.setOutputFormat(formats[formatSegment.selectedSegmentIndex])
     }
 
     @objc private func qualityChanged() {
-        let qualities: [ImageQuality] = [.high, .normal, .low]
-        viewModel.setQuality(qualities[qualitySegment.selectedSegmentIndex])
+        guard qualityOptions.indices.contains(qualitySegment.selectedSegmentIndex) else { return }
+        viewModel.setQuality(qualityOptions[qualitySegment.selectedSegmentIndex])
     }
 
     @objc private func convertTapped() {
@@ -319,128 +339,137 @@ final class HEICConversionViewController: UIViewController {
         viewModel.saveAll()
     }
 
-    // MARK: - UI Updates
-    private func updateSelectedImages(_ images: [SelectedImage]) {
+    // MARK: - Rendering
+
+    private func render(selectedImages images: [PickedImage]) {
         let hasImages = !images.isEmpty
+
         collectionView.isHidden = !hasImages
         settingsView.isHidden = !hasImages
         selectedCountLabel.isHidden = !hasImages
 
         if hasImages {
-            let heicCount = images.filter { $0.isHEIC }.count
-            let totalSize = formatByteCount(images.reduce(0) { $0 + $1.originalSize })
-            selectedCountLabel.text = "\(images.count)개 선택됨 (HEIC: \(heicCount)개) - 총 \(totalSize)"
+            let heicCount = images.filter(\.isHEIC).count
+            let totalSize = Self.byteFormatter.string(fromByteCount: Int64(images.reduce(0) { $0 + $1.byteCount }))
+            selectedCountLabel.text = String(
+                format: NSLocalizedString("heic_selection_summary_format", comment: ""),
+                images.count, heicCount, totalSize
+            )
+        } else {
+            selectedCountLabel.text = nil
         }
 
         collectionView.reloadData()
-        updateButtonState()
+        updateConvertButtonState()
     }
 
-    private func updateConversionResults(_ results: [ConversionResult]) {
+    private func render(results: [ConversionResult]) {
         let hasResults = !results.isEmpty
         saveButton.isHidden = !hasResults
         resultLabel.isHidden = !hasResults
 
-        if hasResults {
-            let originalSize = viewModel.totalOriginalSize
-            let convertedSize = viewModel.totalConvertedSize
-            let savedSize = originalSize - convertedSize
-            let savedPercentage = Double(savedSize) / Double(originalSize) * 100
-
-            resultLabel.text = """
-            변환 완료! \(results.count)개 이미지
-            \(formatByteCount(originalSize)) → \(formatByteCount(convertedSize))
-            \(String(format: "%.1f", savedPercentage))% 절약
-            """
+        guard hasResults else {
+            resultLabel.text = nil
+            return
         }
+
+        let originalSize = viewModel.totalOriginalSize
+        let convertedSize = viewModel.totalConvertedSize
+
+        // 0으로 나누면 NaN이 그대로 화면에 노출된다.
+        let savedPercentage: Double = originalSize > 0
+            ? Double(originalSize - convertedSize) / Double(originalSize) * 100
+            : 0
+
+        resultLabel.text = String(
+            format: NSLocalizedString("conversion_result_format", comment: ""),
+            results.count,
+            Self.byteFormatter.string(fromByteCount: Int64(originalSize)),
+            Self.byteFormatter.string(fromByteCount: Int64(convertedSize)),
+            savedPercentage
+        )
     }
 
-    private func updateProgress(_ progress: ConversionProgress?) {
+    private func render(progress: ConversionProgress?) {
         let hasProgress = progress != nil
         progressView.isHidden = !hasProgress
         progressLabel.isHidden = !hasProgress
 
-        if let progress = progress {
-            progressView.progress = Float(progress.current) / Float(progress.total)
-            progressLabel.text = "\(progress.current)/\(progress.total) - \(progress.currentFileName)"
-        }
+        guard let progress else { return }
+        progressView.progress = Float(progress.fraction)
+        progressLabel.text = "\(progress.current)/\(progress.total) · \(progress.currentFileName)"
     }
 
-    private func updateConvertingState(_ isConverting: Bool) {
-        convertButton.isEnabled = !isConverting
+    private func render(isConverting: Bool) {
         selectButton.isEnabled = !isConverting
-        convertButton.alpha = isConverting ? 0.5 : 1.0
+        formatSegment.isEnabled = !isConverting
+        qualitySegment.isEnabled = !isConverting
+        updateConvertButtonState(isConverting: isConverting)
     }
 
-    private func updateButtonState() {
-        let hasImages = !viewModel.selectedImages.value.isEmpty
-        convertButton.isEnabled = hasImages
-        convertButton.alpha = hasImages ? 1.0 : 0.5
+    private func updateConvertButtonState(isConverting: Bool? = nil) {
+        let converting = isConverting ?? viewModel.isConverting.value
+        let enabled = !viewModel.selectedImages.value.isEmpty && !converting
+        convertButton.isEnabled = enabled
+        convertButton.alpha = enabled ? 1.0 : 0.5
     }
 
-    private func showError(_ message: String) {
-        let alert = UIAlertController(
-            title: NSLocalizedString("error", comment: "오류"),
-            message: message,
-            preferredStyle: .alert
-        )
-        alert.addAction(UIAlertAction(title: NSLocalizedString("ok", comment: "확인"), style: .default))
+    private func showAlert(title: String, message: String) {
+        let alert = UIAlertController(title: title, message: message, preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: NSLocalizedString("ok", comment: ""), style: .default))
         present(alert, animated: true)
-    }
-
-    private func showSaveSuccess(count: Int) {
-        let alert = UIAlertController(
-            title: NSLocalizedString("save_complete", comment: "저장 완료"),
-            message: String(format: NSLocalizedString("images_saved_format", comment: "%d개 이미지가 저장되었습니다."), count),
-            preferredStyle: .alert
-        )
-        alert.addAction(UIAlertAction(title: NSLocalizedString("ok", comment: "확인"), style: .default))
-        present(alert, animated: true)
-    }
-
-    private func formatByteCount(_ bytes: Int) -> String {
-        let formatter = ByteCountFormatter()
-        formatter.allowedUnits = [.useBytes, .useKB, .useMB]
-        formatter.countStyle = .file
-        return formatter.string(fromByteCount: Int64(bytes))
     }
 }
 
-// MARK: - UICollectionViewDataSource
-extension HEICConversionViewController: UICollectionViewDataSource {
+// MARK: - UICollectionViewDataSource / Delegate
+
+extension HEICConversionViewController: UICollectionViewDataSource, UICollectionViewDelegate {
 
     func collectionView(_ collectionView: UICollectionView, numberOfItemsInSection section: Int) -> Int {
-        return viewModel.selectedImages.value.count
+        viewModel.selectedImages.value.count
     }
 
     func collectionView(_ collectionView: UICollectionView, cellForItemAt indexPath: IndexPath) -> UICollectionViewCell {
-        let cell = collectionView.dequeueReusableCell(withReuseIdentifier: "ImageThumbnailCell", for: indexPath) as! ImageThumbnailCell
-        let image = viewModel.selectedImages.value[indexPath.row]
-        cell.configure(with: image)
-        cell.onDelete = { [weak self] in
-            self?.viewModel.removeImage(at: indexPath.row)
+        guard let cell = collectionView.dequeueReusableCell(
+            withReuseIdentifier: ImageThumbnailCell.reuseIdentifier,
+            for: indexPath
+        ) as? ImageThumbnailCell else {
+            return UICollectionViewCell()
         }
+
+        let images = viewModel.selectedImages.value
+        guard images.indices.contains(indexPath.item) else { return cell }
+
+        cell.configure(with: images[indexPath.item], index: indexPath.item)
+        cell.onDelete = { [weak self, weak collectionView] in
+            // 셀은 재사용되므로 캡처한 indexPath 대신 현재 위치를 다시 확인한다.
+            guard let self, let collectionView,
+                  let current = collectionView.indexPath(for: cell) else { return }
+            self.viewModel.removeImage(at: current.item)
+        }
+
         return cell
     }
 }
 
-// MARK: - UICollectionViewDelegate
-extension HEICConversionViewController: UICollectionViewDelegate {
-    // 필요시 추가 구현
-}
-
 // MARK: - ImageThumbnailCell
+
 final class ImageThumbnailCell: UICollectionViewCell {
+
+    static let reuseIdentifier = "ImageThumbnailCell"
 
     var onDelete: (() -> Void)?
 
+    private var currentKey: String?
+
     private lazy var imageView: UIImageView = {
-        let iv = UIImageView()
-        iv.contentMode = .scaleAspectFill
-        iv.clipsToBounds = true
-        iv.layer.cornerRadius = 8
-        iv.translatesAutoresizingMaskIntoConstraints = false
-        return iv
+        let imageView = UIImageView()
+        imageView.contentMode = .scaleAspectFill
+        imageView.clipsToBounds = true
+        imageView.layer.cornerRadius = 8
+        imageView.backgroundColor = .secondarySystemFill
+        imageView.translatesAutoresizingMaskIntoConstraints = false
+        return imageView
     }()
 
     private lazy var heicBadge: UILabel = {
@@ -460,8 +489,9 @@ final class ImageThumbnailCell: UICollectionViewCell {
         let button = UIButton(type: .system)
         button.setImage(UIImage(systemName: "xmark.circle.fill"), for: .normal)
         button.tintColor = .white
-        button.backgroundColor = .black.withAlphaComponent(0.5)
+        button.backgroundColor = UIColor.black.withAlphaComponent(0.5)
         button.layer.cornerRadius = 10
+        button.clipsToBounds = true
         button.translatesAutoresizingMaskIntoConstraints = false
         button.addTarget(self, action: #selector(deleteTapped), for: .touchUpInside)
         return button
@@ -499,12 +529,33 @@ final class ImageThumbnailCell: UICollectionViewCell {
         ])
     }
 
-    func configure(with image: SelectedImage) {
-        imageView.image = UIImage(data: image.data)
+    func configure(with image: PickedImage, index: Int) {
         heicBadge.isHidden = !image.isHEIC
+
+        // 80pt 셀에 원본을 통째로 디코딩하지 않는다.
+        let key = "heic-\(index)-\(image.name)-\(image.byteCount)"
+        currentKey = key
+
+        if let cached = ThumbnailLoader.shared.cachedThumbnail(key: key) {
+            imageView.image = cached
+            return
+        }
+
+        imageView.image = nil
+        ThumbnailLoader.shared.thumbnail(for: image.data, key: key, pointSize: 80) { [weak self] thumbnail in
+            guard let self, self.currentKey == key else { return }
+            self.imageView.image = thumbnail
+        }
     }
 
     @objc private func deleteTapped() {
         onDelete?()
+    }
+
+    override func prepareForReuse() {
+        super.prepareForReuse()
+        currentKey = nil
+        imageView.image = nil
+        onDelete = nil
     }
 }

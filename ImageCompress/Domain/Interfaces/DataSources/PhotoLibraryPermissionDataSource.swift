@@ -9,56 +9,45 @@ import Foundation
 import Photos
 
 /// 사진 라이브러리 권한 DataSource 프로토콜
+///
+/// 이 앱은 사진을 고를 때 `PHPickerViewController`(앱 외부 프로세스)를 쓰므로
+/// 읽기 권한이 전혀 필요 없다. 저장할 때만 `.addOnly` 권한이 필요하다.
 protocol PhotoLibraryPermissionDataSourceProtocol {
-    func requestPermissionAndSaveImage(completion: @escaping (Bool) -> Void)
-    func requestPermissionPhotoLibrary(completion: @escaping (Bool) -> Void)
+    /// 사진 앨범 '추가 전용' 권한을 확인/요청한다. completion은 메인 스레드에서 호출된다.
+    func requestAddOnlyPermission(completion: @escaping (Bool) -> Void)
 }
 
-class PhotoLibraryPermissionDataSource: PhotoLibraryPermissionDataSourceProtocol {
-    // 사진 라이브러리에 저장 권한 요청 및 저장 기능
-    func requestPermissionAndSaveImage(completion: @escaping (Bool) -> Void) {
-       let authorizationStatus = PHPhotoLibrary.authorizationStatus(for: .addOnly) // iOS 14 이상에서 .addOnly 사용 가능
-       
-       switch authorizationStatus {
-       case .authorized, .limited:
-           // 이미 권한이 허용된 경우
-           completion(true)
-       case .notDetermined:
-           // 권한이 결정되지 않은 경우, 권한 요청
-           PHPhotoLibrary.requestAuthorization(for: .addOnly) { newStatus in
-               completion(newStatus == .authorized)
-           }
-           
-       case .denied, .restricted:
-           // 권한이 거부되었거나 제한된 경우
-           completion(false)
-           
-       @unknown default:
-           completion(false)
-       }
-    }
-    
-    // 사진 라이브러리 권한 요청
-    func requestPermissionPhotoLibrary(completion: @escaping (Bool) -> Void) {
-        let authorizationStatus = PHPhotoLibrary.authorizationStatus()
-        
-        switch authorizationStatus {
-        case .authorized:
-            // 이미 권한이 허용된 경우
-            completion(true)
-            
+final class PhotoLibraryPermissionDataSource: PhotoLibraryPermissionDataSourceProtocol {
+
+    func requestAddOnlyPermission(completion: @escaping (Bool) -> Void) {
+        let status = PHPhotoLibrary.authorizationStatus(for: .addOnly)
+
+        switch status {
+        case .authorized, .limited:
+            // .limited(선택한 사진만 허용)도 앨범에 새 사진을 추가할 수 있다.
+            Self.onMain { completion(true) }
+
         case .notDetermined:
-            // 권한이 결정되지 않은 경우, 권한 요청
-            PHPhotoLibrary.requestAuthorization { newStatus in
-                completion(newStatus == .authorized)
+            PHPhotoLibrary.requestAuthorization(for: .addOnly) { newStatus in
+                // 요청 직후에도 .limited를 허용으로 취급해야 최초 실행에서
+                // '선택한 사진만 허용'을 고른 사용자가 저장하지 못하는 문제가 생기지 않는다.
+                let granted = (newStatus == .authorized || newStatus == .limited)
+                Self.onMain { completion(granted) }
             }
-            
-        case .denied, .restricted, .limited:
-            // 권한이 거부되었거나 제한된 경우
-            completion(false)
-            
+
+        case .denied, .restricted:
+            Self.onMain { completion(false) }
+
         @unknown default:
-            completion(false)
+            Self.onMain { completion(false) }
+        }
+    }
+
+    private static func onMain(_ work: @escaping () -> Void) {
+        if Thread.isMainThread {
+            work()
+        } else {
+            DispatchQueue.main.async(execute: work)
         }
     }
 }

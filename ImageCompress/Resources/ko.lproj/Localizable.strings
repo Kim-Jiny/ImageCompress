@@ -20,7 +20,6 @@
 "low" = "낮음";
 "minimum" = "최소";
 
-"compress_notice" = "압축 용량 추정치가 정확하지 않을 수 있습니다.";
 "image_weight" = "이미지 무게";
 "image_weight_body" = "이미지 무게가 감소하면 품질이 저하될 수 있습니다.\n상단의 이미지 미리보기를 통해 확인해주세요.";
 "image_size" = "이미지 크기";
@@ -66,4 +65,12 @@
 "images_saved_format" = "%d개 이미지가 저장되었습니다.";
 
 // 다중 이미지 선택
-"multi_image_selected" = "%d개 이미지가 선택되었습니다";
+"images_saved_partial_format" = "%2$d개 중 %1$d개가 저장되었습니다.";
+"save_failed_body" = "이미지를 저장하지 못했습니다. 다시 시도해 주세요.";
+"heic_selection_summary_format" = "%1$d개 선택됨 (HEIC: %2$d개) · 총 %3$@";
+"conversion_result_format" = "%1$d개 이미지 변환 완료\n%2$@ → %3$@\n%4$.1f%% 절약";
+"conversion_partial_failed_format" = "%d개 이미지를 변환하지 못했습니다.";
+"error_invalid_image" = "유효하지 않은 이미지 데이터입니다.";
+"error_conversion_failed" = "이미지 변환에 실패했습니다.";
+"error_unsupported_format" = "지원하지 않는 이미지 포맷입니다.";
+"error_save_failed" = "이미지 저장에 실패했습니다.";

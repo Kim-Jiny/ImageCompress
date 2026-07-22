@@ -8,60 +8,44 @@
 import Foundation
 
 protocol AppVersionRepository {
+    /// 앱스토어의 최신 버전을 조회한다. 실패하면 nil을 돌려준다.
     func fetchLatestAppStoreVersion(completion: @escaping (String?) -> Void)
     func fetchCurrentAppVersion() -> String?
 }
 
 final class DefaultAppVersionRepository: AppVersionRepository {
+
+    private static let appStoreID = "6739937905"
+
     func fetchLatestAppStoreVersion(completion: @escaping (String?) -> Void) {
-        guard let bundleId = Bundle.main.bundleIdentifier else {
+        guard let url = URL(string: "https://itunes.apple.com/lookup?id=\(Self.appStoreID)") else {
             completion(nil)
             return
         }
-        let appID = "6739937905"
-//        let urlString = "https://itunes.apple.com/lookup?bundleId=\(bundleId)"
-        let appStoreUrl = "https://itunes.apple.com/lookup?id=\(appID)" 
-            
-        guard let url = URL(string: appStoreUrl) else {
-            completion(nil)
-            return
-        }
-            
-            
-        URLSession.shared.dataTask(with: url) { data, response, error in
-            if let error = error {
+
+        var request = URLRequest(url: url)
+        // 캐시된 옛 응답을 그대로 쓰면 업데이트 안내가 뜨지 않는다.
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        request.timeoutInterval = 10
+
+        URLSession.shared.dataTask(with: request) { data, _, error in
+            guard error == nil, let data else {
                 completion(nil)
                 return
             }
-            
-            guard let data = data else {
+
+            guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  let results = json["results"] as? [[String: Any]],
+                  let version = results.first?["version"] as? String else {
                 completion(nil)
                 return
             }
-            
-            do {
-                // JSON 파싱
-                if let json = try JSONSerialization.jsonObject(with: data, options: .allowFragments) as? [String: Any] {
-                    if let results = json["results"] as? [[String: Any]],
-                       let appStoreVersion = results.first?["version"] as? String {
-                        completion(appStoreVersion)
-                    } else {
-                        print("Version not found in results.")
-                        completion(nil)
-                    }
-                } else {
-                    print("Failed to parse JSON.")
-                    completion(nil)
-                }
-            } catch {
-                print("Error parsing JSON: \(error.localizedDescription)")
-                completion(nil)
-            }
+
+            completion(version)
         }.resume()
     }
-    
-    // 현재 앱 버전 가져오기
+
     func fetchCurrentAppVersion() -> String? {
-        return Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String
     }
 }

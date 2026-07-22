@@ -10,7 +10,6 @@ import Foundation
 /// 권한 관리 Repository 인터페이스
 /// Domain Layer - 구현은 Data Layer에서
 protocol PermissionRepository {
-    func requestCameraPermission(completion: @escaping (Bool) -> Void)
+    /// 사진 앨범 '추가 전용' 권한 확인/요청
     func requestPhotoLibraryAddOnlyPermission(completion: @escaping (Bool) -> Void)
-    func requestPhotoLibraryPermission(completion: @escaping (Bool) -> Void)
 }

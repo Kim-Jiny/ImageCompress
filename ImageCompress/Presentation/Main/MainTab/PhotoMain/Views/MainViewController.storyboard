@@ -507,7 +507,7 @@
                                                                 <color key="textColor" name="SpeedMain0"/>
                                                                 <nil key="highlightedColor"/>
                                                             </label>
-                                                            <imageView clipsSubviews="YES" userInteractionEnabled="NO" contentMode="scaleAspectFit" horizontalHuggingPriority="251" verticalHuggingPriority="251" image="cursorarrow" catalog="system" translatesAutoresizingMaskIntoConstraints="NO" id="dX9-Z4-BLE">
+                                                            <imageView clipsSubviews="YES" userInteractionEnabled="NO" contentMode="scaleAspectFit" horizontalHuggingPriority="251" verticalHuggingPriority="251" image="hand.tap" catalog="system" translatesAutoresizingMaskIntoConstraints="NO" id="dX9-Z4-BLE">
                                                                 <rect key="frame" x="30" y="23.333333333333353" width="20" height="18.999999999999982"/>
                                                                 <color key="tintColor" name="SpeedMain4"/>
                                                                 <constraints>
@@ -609,7 +609,7 @@
         </scene>
     </scenes>
     <resources>
-        <image name="cursorarrow" catalog="system" width="92" height="128"/>
+        <image name="hand.tap" catalog="system" width="128" height="121"/>
         <image name="list.bullet.rectangle.portrait.fill" catalog="system" width="115" height="128"/>
         <image name="magnifyingglass" catalog="system" width="128" height="117"/>
         <image name="plus.circle.fill" catalog="system" width="128" height="123"/>

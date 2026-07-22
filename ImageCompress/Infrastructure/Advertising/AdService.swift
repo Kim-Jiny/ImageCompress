@@ -34,24 +34,22 @@ enum AdType {
     }
 }
 
-/// 전체 화면 광고 델리게이트 프로토콜
-protocol AdFullScreenDelegate: AnyObject {
-    func adDidFailToPresent()
-    func adWillPresent()
-    func adDidDismiss()
-}
-
 /// 광고 서비스 프로토콜
 /// Infrastructure Layer - 광고 SDK 추상화
 protocol AdService {
-    /// 배너 광고 설정
+    /// 배너 광고 설정. 같은 뷰에 여러 번 호출해도 배너는 하나만 유지된다.
     func configureBanner(in view: UIView, from viewController: UIViewController, type: AdType)
 
-    /// 리워드 광고 로드
+    /// 리워드 광고 미리 로드
     func loadRewardedAd(type: AdType)
 
-    /// 리워드 광고 표시
-    func showRewardedAd(delegate: AdFullScreenDelegate, completion: @escaping () -> Void)
+    /// 리워드 광고를 띄운다.
+    ///
+    /// completion은 **광고가 완전히 닫힌 뒤**(또는 광고를 띄울 수 없을 때 즉시)
+    /// 메인 스레드에서 **정확히 한 번** 호출된다.
+    /// 따라서 호출부는 completion 안에서 안심하고 알럿을 띄우거나 화면을 전환할 수 있다.
+    /// - Parameter earnedReward: 사용자가 리워드를 획득했는지 여부
+    func showRewardedAd(from viewController: UIViewController, completion: @escaping (_ earnedReward: Bool) -> Void)
 
     /// ATT 권한 요청
     func requestTrackingAuthorization()

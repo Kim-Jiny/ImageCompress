@@ -7,57 +7,33 @@
 
 import UIKit
 import PhotosUI
+import ImageIO
+import UniformTypeIdentifiers
 
-/// 선택된 이미지 정보
-struct SelectedImageInfo {
+/// 사용자가 고른 이미지 한 장
+struct PickedImage {
     let data: Data
     let name: String
-    let metadata: [String: Any]
     let creationDate: Date?
-    let originalSize: Int
+    let isHEIC: Bool
 
-    var isHEIC: Bool {
-        guard data.count >= 12 else { return false }
-        let ftypRange = data[4..<8]
-        let ftypString = String(data: ftypRange, encoding: .ascii)
-        if ftypString == "ftyp" {
-            let brandRange = data[8..<12]
-            let brandString = String(data: brandRange, encoding: .ascii)
-            return brandString == "heic" || brandString == "heix" || brandString == "mif1"
-        }
-        return false
-    }
+    var byteCount: Int { data.count }
 }
 
-/// 이미지 선택 델리게이트 프로토콜
+/// 이미지 선택 델리게이트
 protocol ImagePickerDelegate: AnyObject {
-    /// 단일 이미지가 선택되었을 때 호출 (기존 호환)
-    func didSelectImage(
-        _ imageData: Data,
-        name: String,
-        metadata: [String: Any],
-        creationDate: Date?
-    )
+    /// 이미지를 하나 이상 골랐을 때. 배열은 사용자가 고른 순서를 그대로 유지한다.
+    func imagePicker(_ coordinator: ImagePickerCoordinator, didPick pickedImages: [PickedImage])
 
-    /// 여러 이미지가 선택되었을 때 호출
-    func didSelectImages(_ images: [SelectedImageInfo])
-
-    /// 선택이 취소되었을 때 호출
-    func didCancelSelection()
-}
-
-// 기본 구현 (선택적 메서드)
-extension ImagePickerDelegate {
-    func didSelectImages(_ images: [SelectedImageInfo]) {
-        // 기본: 첫 번째 이미지만 전달 (하위 호환)
-        if let first = images.first {
-            didSelectImage(first.data, name: first.name, metadata: first.metadata, creationDate: first.creationDate)
-        }
-    }
+    /// 아무것도 고르지 않고 닫았거나, 고른 항목을 모두 읽지 못했을 때
+    func imagePickerDidCancel(_ coordinator: ImagePickerCoordinator)
 }
 
 /// 이미지 선택 코디네이터
-/// PHPickerViewController 처리를 ViewModel에서 분리
+///
+/// `PHPickerViewController`는 앱과 분리된 프로세스에서 동작하므로 사진 라이브러리 읽기 권한이
+/// 전혀 필요 없다. 그래서 `PHPickerConfiguration`에 photoLibrary를 넘기지 않고,
+/// 촬영일시/파일명은 이미지 자체(EXIF)에서 읽는다.
 final class ImagePickerCoordinator: NSObject {
 
     // MARK: - Properties
@@ -65,18 +41,30 @@ final class ImagePickerCoordinator: NSObject {
     weak var delegate: ImagePickerDelegate?
     private let maxSelection: Int
 
+    private static let exifDateFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "yyyy:MM:dd HH:mm:ss"
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = .current
+        return formatter
+    }()
+
     // MARK: - Init
     init(presenter: UIViewController, maxSelection: Int = 1) {
         self.presenter = presenter
-        self.maxSelection = maxSelection
+        self.maxSelection = max(1, maxSelection)
         super.init()
     }
 
     // MARK: - Public Methods
     func presentPicker() {
-        var config = PHPickerConfiguration(photoLibrary: PHPhotoLibrary.shared())
+        var config = PHPickerConfiguration()
         config.selectionLimit = maxSelection
         config.filter = .images
+        if #available(iOS 15.0, *) {
+            // 사용자가 고른 순서 그대로 결과를 돌려받는다.
+            config.selection = .ordered
+        }
 
         let picker = PHPickerViewController(configuration: config)
         picker.delegate = self
@@ -85,77 +73,106 @@ final class ImagePickerCoordinator: NSObject {
 }
 
 // MARK: - PHPickerViewControllerDelegate
+
 extension ImagePickerCoordinator: PHPickerViewControllerDelegate {
 
     func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
         picker.dismiss(animated: true)
 
         guard !results.isEmpty else {
-            delegate?.didCancelSelection()
+            delegate?.imagePickerDidCancel(self)
             return
         }
 
-        // 다중 이미지 처리
-        let group = DispatchGroup()
-        var selectedImages: [SelectedImageInfo] = []
+        // 로딩은 병렬로 완료되므로 완료 순서대로 append하면 순서가 뒤섞인다.
+        // 인덱스 고정 슬롯에 채워 넣어 선택 순서를 보존한다.
+        var slots = [PickedImage?](repeating: nil, count: results.count)
         let lock = NSLock()
+        let group = DispatchGroup()
 
         for (index, result) in results.enumerated() {
             group.enter()
 
-            result.itemProvider.loadDataRepresentation(forTypeIdentifier: UTType.image.identifier) { [weak self] data, error in
+            result.itemProvider.loadDataRepresentation(forTypeIdentifier: UTType.image.identifier) { data, _ in
                 defer { group.leave() }
+                guard let data, !data.isEmpty else { return }
 
-                guard let data = data, error == nil else { return }
-
-                var name = result.itemProvider.suggestedName ?? "image_\(index + 1)"
-                var creationDate: Date?
-                var metadata: [String: Any] = [:]
-
-                // PHAsset에서 메타데이터 추출
-                if let assetIdentifier = result.assetIdentifier,
-                   let asset = PHAsset.fetchAssets(withLocalIdentifiers: [assetIdentifier], options: nil).firstObject {
-                    creationDate = asset.creationDate
-
-                    // 파일 확장자 추출
-                    if let resource = PHAssetResource.assetResources(for: asset).first {
-                        let originalName = resource.originalFilename
-                        if !originalName.isEmpty {
-                            name = originalName
-                        }
-                    }
-                }
-
-                // EXIF 메타데이터 추출
-                if let ciImage = CIImage(data: data) {
-                    metadata = ciImage.properties
-                }
-
-                let imageInfo = SelectedImageInfo(
-                    data: data,
-                    name: name,
-                    metadata: metadata,
-                    creationDate: creationDate,
-                    originalSize: data.count
+                let picked = Self.makePickedImage(
+                    from: data,
+                    suggestedName: result.itemProvider.suggestedName,
+                    index: index
                 )
 
                 lock.lock()
-                selectedImages.append(imageInfo)
+                slots[index] = picked
                 lock.unlock()
             }
         }
 
         group.notify(queue: .main) { [weak self] in
-            if selectedImages.isEmpty {
-                self?.delegate?.didCancelSelection()
-            } else if selectedImages.count == 1 {
-                // 단일 이미지: 기존 메서드 호출
-                let img = selectedImages[0]
-                self?.delegate?.didSelectImage(img.data, name: img.name, metadata: img.metadata, creationDate: img.creationDate)
+            guard let self else { return }
+
+            let picked = slots.compactMap { $0 }
+            if picked.isEmpty {
+                self.delegate?.imagePickerDidCancel(self)
             } else {
-                // 다중 이미지: 새 메서드 호출
-                self?.delegate?.didSelectImages(selectedImages)
+                self.delegate?.imagePicker(self, didPick: picked)
             }
         }
+    }
+
+    // MARK: - Private Helpers
+
+    private static func makePickedImage(from data: Data, suggestedName: String?, index: Int) -> PickedImage {
+        let source = CGImageSourceCreateWithData(data as CFData, [kCGImageSourceShouldCache: false] as CFDictionary)
+        let typeIdentifier = source.flatMap { CGImageSourceGetType($0) as String? }
+
+        return PickedImage(
+            data: data,
+            name: filename(suggestedName: suggestedName, typeIdentifier: typeIdentifier, index: index),
+            creationDate: source.flatMap { creationDate(from: $0) },
+            isHEIC: isHEIC(typeIdentifier: typeIdentifier)
+        )
+    }
+
+    private static func filename(suggestedName: String?, typeIdentifier: String?, index: Int) -> String {
+        let base = suggestedName.flatMap { name -> String? in
+            let stripped = (name as NSString).deletingPathExtension
+            return stripped.isEmpty ? nil : stripped
+        } ?? "image_\(index + 1)"
+
+        guard let typeIdentifier,
+              let type = UTType(typeIdentifier),
+              let ext = type.preferredFilenameExtension else {
+            return base
+        }
+
+        return "\(base).\(ext)"
+    }
+
+    private static func isHEIC(typeIdentifier: String?) -> Bool {
+        guard let typeIdentifier, let type = UTType(typeIdentifier) else { return false }
+        return type.conforms(to: .heic) || type.conforms(to: .heif)
+    }
+
+    /// EXIF에서 촬영일시를 읽는다. 사진 라이브러리 접근 권한 없이도 동작한다.
+    private static func creationDate(from source: CGImageSource) -> Date? {
+        guard let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any] else {
+            return nil
+        }
+
+        if let exif = properties[kCGImagePropertyExifDictionary] as? [CFString: Any],
+           let raw = (exif[kCGImagePropertyExifDateTimeOriginal] ?? exif[kCGImagePropertyExifDateTimeDigitized]) as? String,
+           let date = exifDateFormatter.date(from: raw) {
+            return date
+        }
+
+        if let tiff = properties[kCGImagePropertyTIFFDictionary] as? [CFString: Any],
+           let raw = tiff[kCGImagePropertyTIFFDateTime] as? String,
+           let date = exifDateFormatter.date(from: raw) {
+            return date
+        }
+
+        return nil
     }
 }

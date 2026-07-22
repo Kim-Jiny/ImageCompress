@@ -1,11 +1,7 @@
-/* 
+/*
   InfoPlist.strings
   ImageCompress
-
-  Created by 김미진 on 11/16/24.
-  
 */
 
-"NSPhotoLibraryUsageDescription" = "Berechtigung wird benötigt, um QR-Bilder aus der Galerie abzurufen.";
-"NSPhotoLibraryAddUsageDescription" = "Berechtigung wird benötigt, um QR-Bilder zu speichern.";
+"NSPhotoLibraryAddUsageDescription" = "Die Berechtigung wird benötigt, um komprimierte Fotos in Ihrem Album zu speichern.";
 "NSUserTrackingUsageDescription" = "Diese App fordert das Tracking von Nutzern an, um personalisierte Werbung bereitzustellen. Wenn Sie das Tracking ablehnen, können allgemeinere Werbung angezeigt werden.";

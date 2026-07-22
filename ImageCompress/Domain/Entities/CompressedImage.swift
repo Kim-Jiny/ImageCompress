@@ -10,12 +10,11 @@ import Foundation
 /// 이미지 메타데이터
 /// Domain Layer - Pure Swift, UIKit 무의존
 struct ImageMetadata {
+    /// EXIF에서 읽은 촬영일시 (사진 라이브러리 권한 없이도 확인 가능)
     let creationDate: Date?
-    let properties: [String: Any]
 
-    init(creationDate: Date? = nil, properties: [String: Any] = [:]) {
+    init(creationDate: Date? = nil) {
         self.creationDate = creationDate
-        self.properties = properties
     }
 }
 

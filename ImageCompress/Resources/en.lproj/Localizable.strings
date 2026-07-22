@@ -20,9 +20,7 @@
 "normal" = "Normal";
 "low" = "Low";
 "minimum" = "Minimum";
-"setting" = "Setting";
 
-"compress_notice" = "Compressed capacity estimates may not be accurate.";
 "image_weight" = "Image Weight";
 "image_weight_body" = "Reducing image weight may degrade quality.\nCheck the preview at the top.";
 "image_size" = "Image Size";
@@ -68,4 +66,12 @@
 "images_saved_format" = "%d images have been saved.";
 
 // Multi-image selection
-"multi_image_selected" = "%d images selected";
+"images_saved_partial_format" = "%1$d of %2$d images were saved.";
+"save_failed_body" = "The image could not be saved. Please try again.";
+"heic_selection_summary_format" = "%1$d selected (HEIC: %2$d) · %3$@ total";
+"conversion_result_format" = "Converted %1$d images\n%2$@ → %3$@\n%4$.1f%% saved";
+"conversion_partial_failed_format" = "%d images could not be converted.";
+"error_invalid_image" = "Invalid image data.";
+"error_conversion_failed" = "Image conversion failed.";
+"error_unsupported_format" = "Unsupported image format.";
+"error_save_failed" = "Failed to save the image.";

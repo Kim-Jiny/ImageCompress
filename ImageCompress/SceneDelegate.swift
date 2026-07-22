@@ -12,53 +12,37 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     var appFlowCoordinator: AppFlowCoordinator?
     var window: UIWindow?
 
+    private var didRequestTrackingAuthorization = false
 
-    func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions) {
-        // Use this method to optionally configure and attach the UIWindow `window` to the provided UIWindowScene `scene`.
-        // If using a storyboard, the `window` property will automatically be initialized and attached to the scene.
-        // This delegate does not imply the connecting scene or session are new (see `application:configurationForConnectingSceneSession` instead).
+    func scene(
+        _ scene: UIScene,
+        willConnectTo session: UISceneSession,
+        options connectionOptions: UIScene.ConnectionOptions
+    ) {
         guard let windowScene = (scene as? UIWindowScene) else { return }
-        
-        window = UIWindow(windowScene: windowScene)
+
+        let window = UIWindow(windowScene: windowScene)
         let navigationController = UINavigationController()
+        window.rootViewController = navigationController
+        self.window = window
 
-        window?.rootViewController = navigationController
-        appFlowCoordinator = AppFlowCoordinator(
-            navigationController: navigationController
-        )
-        
-        appFlowCoordinator?.start()
-        window?.makeKeyAndVisible()
+        let coordinator = AppFlowCoordinator(navigationController: navigationController)
+        appFlowCoordinator = coordinator
+        coordinator.start()
 
-    }
-
-    func sceneDidDisconnect(_ scene: UIScene) {
-        // Called as the scene is being released by the system.
-        // This occurs shortly after the scene enters the background, or when its session is discarded.
-        // Release any resources associated with this scene that can be re-created the next time the scene connects.
-        // The scene may re-connect later, as its session was not necessarily discarded (see `application:didDiscardSceneSessions` instead).
+        window.makeKeyAndVisible()
     }
 
     func sceneDidBecomeActive(_ scene: UIScene) {
-        // Called when the scene has moved from an inactive state to an active state.
-        // Use this method to restart any tasks that were paused (or not yet started) when the scene was inactive.
-    }
+        // UI 테스트에서는 시스템 다이얼로그가 화면을 가리므로 건너뛴다.
+        guard !ProcessInfo.processInfo.arguments.contains("-UITesting") else { return }
 
-    func sceneWillResignActive(_ scene: UIScene) {
-        // Called when the scene will move from an active state to an inactive state.
-        // This may occur due to temporary interruptions (ex. an incoming phone call).
-    }
+        // ATT는 앱이 active일 때만 요청할 수 있고, 한 번만 물어보면 된다.
+        guard !didRequestTrackingAuthorization else { return }
+        didRequestTrackingAuthorization = true
 
-    func sceneWillEnterForeground(_ scene: UIScene) {
-        // Called as the scene transitions from the background to the foreground.
-        // Use this method to undo the changes made on entering the background.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+            AdmobService.shared.requestTrackingAuthorization()
+        }
     }
-
-    func sceneDidEnterBackground(_ scene: UIScene) {
-        // Called as the scene transitions from the foreground to the background.
-        // Use this method to save data, release shared resources, and store enough scene-specific state information
-        // to restore the scene back to its current state.
-    }
-
 }
-

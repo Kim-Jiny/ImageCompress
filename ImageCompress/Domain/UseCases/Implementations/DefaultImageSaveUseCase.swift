@@ -25,16 +25,60 @@ final class DefaultImageSaveUseCase: ImageSaveUseCase {
     }
 
     // MARK: - ImageSaveUseCase
+
     func save(_ image: CompressedImage, completion: @escaping (Result<Void, ImageRepositoryError>) -> Void) {
-        // 메타데이터 제거 후 저장
-        guard let cleanedData = imageProcessingRepository.removeMetadata(from: image.compressedData) else {
-            completion(.failure(.invalidData))
+        imageRepository.saveToPhotoLibrary(stripped(image), completion: completion)
+    }
+
+    /// 앨범 쓰기는 동시에 여러 건을 밀어넣어도 이득이 없고 실패율만 올라간다.
+    /// 한 장씩 순차 저장하고 마지막에 집계 결과를 한 번만 통지한다.
+    func saveAll(_ images: [CompressedImage], completion: @escaping (BatchSaveResult) -> Void) {
+        guard !images.isEmpty else {
+            finishOnMain(completion, BatchSaveResult(savedCount: 0, failedCount: 0))
             return
         }
 
-        var imageToSave = image
-        imageToSave.compressedData = cleanedData
+        var saved = 0
+        var failed = 0
 
-        imageRepository.saveToPhotoLibrary(imageToSave, completion: completion)
+        func saveNext(_ index: Int) {
+            guard index < images.count else {
+                finishOnMain(completion, BatchSaveResult(savedCount: saved, failedCount: failed))
+                return
+            }
+
+            save(images[index]) { result in
+                switch result {
+                case .success: saved += 1
+                case .failure: failed += 1
+                }
+                saveNext(index + 1)
+            }
+        }
+
+        saveNext(0)
+    }
+
+    // MARK: - Private
+
+    /// 메타데이터 제거는 최선 노력(best effort)으로 처리한다.
+    /// 제거에 실패했다고 저장 자체를 실패시키면 사용자가 이유를 알 수 없다.
+    private func stripped(_ image: CompressedImage) -> CompressedImage {
+        guard let cleanedData = imageProcessingRepository.removeMetadata(from: image.compressedData),
+              !cleanedData.isEmpty else {
+            return image
+        }
+
+        var result = image
+        result.compressedData = cleanedData
+        return result
+    }
+
+    private func finishOnMain(_ completion: @escaping (BatchSaveResult) -> Void, _ result: BatchSaveResult) {
+        if Thread.isMainThread {
+            completion(result)
+        } else {
+            DispatchQueue.main.async { completion(result) }
+        }
     }
 }

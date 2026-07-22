@@ -20,7 +20,6 @@
 "low" = "Thấp";
 "minimum" = "Tối thiểu";
 
-"compress_notice" = "Kích thước nén ước tính có thể không chính xác.";
 "image_weight" = "Trọng lượng hình ảnh";
 "image_weight_body" = "Giảm trọng lượng hình ảnh có thể làm giảm chất lượng.\nKiểm tra bản xem trước ở phía trên.";
 "image_size" = "Kích thước hình ảnh";
@@ -51,3 +50,23 @@
 "update_new_version" = "Cập nhật lên phiên bản mới nhất";
 
 "error" = "Lỗi";
+"heic_convert" = "Chuyển đổi HEIC";
+"heic_conversion_title" = "Chuyển đổi HEIC → JPEG";
+"heic_conversion_desc" = "Chuyển đổi hàng loạt nhiều ảnh HEIC sang JPEG hoặc PNG.";
+"select_images" = "Chọn ảnh";
+"output_format" = "Định dạng đầu ra";
+"image_quality" = "Chất lượng ảnh";
+"high" = "Cao";
+"convert" = "Chuyển đổi";
+"save_all" = "Lưu tất cả";
+"save_complete" = "Đã lưu xong";
+"images_saved_format" = "Đã lưu %d ảnh.";
+"images_saved_partial_format" = "Đã lưu %1$d trong %2$d ảnh.";
+"save_failed_body" = "Không thể lưu ảnh. Vui lòng thử lại.";
+"heic_selection_summary_format" = "Đã chọn %1$d (HEIC: %2$d) · tổng %3$@";
+"conversion_result_format" = "Đã chuyển đổi %1$d ảnh\n%2$@ → %3$@\nTiết kiệm %4$.1f%%";
+"conversion_partial_failed_format" = "Không thể chuyển đổi %d ảnh.";
+"error_invalid_image" = "Dữ liệu ảnh không hợp lệ.";
+"error_conversion_failed" = "Chuyển đổi ảnh thất bại.";
+"error_unsupported_format" = "Định dạng ảnh không được hỗ trợ.";
+"error_save_failed" = "Lưu ảnh thất bại.";

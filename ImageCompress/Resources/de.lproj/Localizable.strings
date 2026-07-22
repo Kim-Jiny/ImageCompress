@@ -20,7 +20,6 @@
 "low" = "Niedrig";
 "minimum" = "Minimum";
 
-"compress_notice" = "Die geschätzte Komprimierungsgröße kann ungenau sein.";
 "image_weight" = "Bildgewicht";
 "image_weight_body" = "Das Verringern des Bildgewichts kann die Qualität beeinträchtigen.\nÜberprüfen Sie die Vorschau oben.";
 "image_size" = "Bildgröße";
@@ -51,3 +50,23 @@
 "update_new_version" = "Auf die neueste Version aktualisieren";
 
 "error" = "Fehler";
+"heic_convert" = "HEIC-Konvertierung";
+"heic_conversion_title" = "HEIC → JPEG Konvertierung";
+"heic_conversion_desc" = "Konvertieren Sie mehrere HEIC-Bilder stapelweise in JPEG oder PNG.";
+"select_images" = "Bilder auswählen";
+"output_format" = "Ausgabeformat";
+"image_quality" = "Bildqualität";
+"high" = "Hoch";
+"convert" = "Konvertieren";
+"save_all" = "Alle speichern";
+"save_complete" = "Speichern abgeschlossen";
+"images_saved_format" = "%d Bilder wurden gespeichert.";
+"images_saved_partial_format" = "%1$d von %2$d Bildern wurden gespeichert.";
+"save_failed_body" = "Das Bild konnte nicht gespeichert werden. Bitte versuchen Sie es erneut.";
+"heic_selection_summary_format" = "%1$d ausgewählt (HEIC: %2$d) · %3$@ gesamt";
+"conversion_result_format" = "%1$d Bilder konvertiert\n%2$@ → %3$@\n%4$.1f%% gespart";
+"conversion_partial_failed_format" = "%d Bilder konnten nicht konvertiert werden.";
+"error_invalid_image" = "Ungültige Bilddaten.";
+"error_conversion_failed" = "Bildkonvertierung fehlgeschlagen.";
+"error_unsupported_format" = "Nicht unterstütztes Bildformat.";
+"error_save_failed" = "Bild konnte nicht gespeichert werden.";

@@ -20,7 +20,6 @@
 "low" = "Rendah";
 "minimum" = "Minimum";
 
-"compress_notice" = "Anggaran saiz mampat mungkin tidak tepat.";
 "image_weight" = "Berat imej";
 "image_weight_body" = "Mengurangkan berat imej mungkin menjejaskan kualiti.\nSemak pratonton di bahagian atas.";
 "image_size" = "Saiz imej";
@@ -51,3 +50,23 @@
 "update_new_version" = "Kemas kini ke versi terkini";
 
 "error" = "Ralat";
+"heic_convert" = "Tukar HEIC";
+"heic_conversion_title" = "Penukaran HEIC → JPEG";
+"heic_conversion_desc" = "Tukar berbilang imej HEIC kepada JPEG atau PNG secara pukal.";
+"select_images" = "Pilih Imej";
+"output_format" = "Format Output";
+"image_quality" = "Kualiti Imej";
+"high" = "Tinggi";
+"convert" = "Tukar";
+"save_all" = "Simpan Semua";
+"save_complete" = "Simpan Selesai";
+"images_saved_format" = "%d imej telah disimpan.";
+"images_saved_partial_format" = "%1$d daripada %2$d imej telah disimpan.";
+"save_failed_body" = "Imej tidak dapat disimpan. Sila cuba lagi.";
+"heic_selection_summary_format" = "%1$d dipilih (HEIC: %2$d) · %3$@ jumlah";
+"conversion_result_format" = "%1$d imej ditukar\n%2$@ → %3$@\n%4$.1f%% dijimatkan";
+"conversion_partial_failed_format" = "%d imej tidak dapat ditukar.";
+"error_invalid_image" = "Data imej tidak sah.";
+"error_conversion_failed" = "Penukaran imej gagal.";
+"error_unsupported_format" = "Format imej tidak disokong.";
+"error_save_failed" = "Gagal menyimpan imej.";

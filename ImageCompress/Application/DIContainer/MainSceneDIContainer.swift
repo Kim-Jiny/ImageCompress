@@ -14,21 +14,21 @@ final class MainSceneDIContainer {
     // MARK: - Properties
     private let appDIContainer: AppDIContainer
 
+    var adService: AdService { appDIContainer.adService }
+
     // MARK: - Init
     init(appDIContainer: AppDIContainer) {
         self.appDIContainer = appDIContainer
     }
 
     // MARK: - DataSources
-    private func makeCameraPermissionDataSource() -> CameraPermissionDataSourceProtocol {
-        CameraPermissionDataSource()
-    }
 
     private func makePhotoLibraryPermissionDataSource() -> PhotoLibraryPermissionDataSourceProtocol {
         PhotoLibraryPermissionDataSource()
     }
 
     // MARK: - Repositories
+
     private func makeImageProcessingRepository() -> ImageProcessingRepository {
         DefaultImageProcessingRepository()
     }
@@ -37,15 +37,13 @@ final class MainSceneDIContainer {
         DefaultImageRepository()
     }
 
-    private func makeSettingsRepository() -> SettingsRepository {
+    /// 설정 화면에서도 쓰기 때문에 외부에 공개한다.
+    func makeSettingsRepository() -> SettingsRepository {
         DefaultSettingsRepository(userDefaults: appDIContainer.userDefaults)
     }
 
     private func makePermissionRepository() -> PermissionRepository {
-        DefaultPermissionRepository(
-            cameraPermissionDataSource: makeCameraPermissionDataSource(),
-            photoLibraryPermissionDataSource: makePhotoLibraryPermissionDataSource()
-        )
+        DefaultPermissionRepository(photoLibraryPermissionDataSource: makePhotoLibraryPermissionDataSource())
     }
 
     private func makeApplicationRepository() -> ApplicationRepository {
@@ -57,10 +55,11 @@ final class MainSceneDIContainer {
     }
 
     private func makeImageConversionRepository() -> ImageConversionRepository {
-        DefaultImageConversionRepository()
+        DefaultImageConversionRepository(processingRepository: makeImageProcessingRepository())
     }
 
     // MARK: - UseCases
+
     private func makeImageCompressUseCase() -> ImageCompressUseCase {
         DefaultImageCompressUseCase(
             imageProcessingRepository: makeImageProcessingRepository(),
@@ -87,13 +86,11 @@ final class MainSceneDIContainer {
     }
 
     private func makeHEICConversionUseCase() -> HEICConversionUseCase {
-        DefaultHEICConversionUseCase(
-            conversionRepository: makeImageConversionRepository(),
-            imageRepository: makeImageRepository()
-        )
+        DefaultHEICConversionUseCase(conversionRepository: makeImageConversionRepository())
     }
 
-    // MARK: - ViewModel
+    // MARK: - ViewModels
+
     func makeMainViewModel(actions: MainViewModelActions? = nil) -> MainViewModel {
         DefaultMainViewModel(
             imageCompressUseCase: makeImageCompressUseCase(),
@@ -112,7 +109,8 @@ final class MainSceneDIContainer {
         )
     }
 
-    // MARK: - ViewController
+    // MARK: - ViewControllers
+
     func makeMainViewController(actions: MainViewModelActions? = nil) -> MainViewController {
         MainViewController.create(
             with: makeMainViewModel(actions: actions),
@@ -122,23 +120,19 @@ final class MainSceneDIContainer {
     }
 
     func makeHEICConversionViewController() -> HEICConversionViewController {
-        let vc = HEICConversionViewController()
-        vc.viewModel = makeHEICConversionViewModel()
-        vc.adService = adService
-        return vc
+        let viewController = HEICConversionViewController()
+        viewController.viewModel = makeHEICConversionViewModel()
+        viewController.adService = adService
+        return viewController
     }
 
     // MARK: - Coordinator
+
     func makeMainCoordinator(navigationController: UINavigationController) -> MainCoordinator {
         MainCoordinator(
             navigationController: navigationController,
             dependencies: MainCoordinatorDependenciesImpl(diContainer: self)
         )
-    }
-
-    // MARK: - AdService
-    var adService: AdService {
-        appDIContainer.adService
     }
 }
 
