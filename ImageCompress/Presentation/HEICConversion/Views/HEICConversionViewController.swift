@@ -31,6 +31,7 @@ final class HEICConversionViewController: UIViewController {
         let scrollView = UIScrollView()
         scrollView.translatesAutoresizingMaskIntoConstraints = false
         scrollView.alwaysBounceVertical = true
+        scrollView.contentInsetAdjustmentBehavior = .never
         return scrollView
     }()
 
@@ -51,39 +52,37 @@ final class HEICConversionViewController: UIViewController {
     private lazy var titleLabel: UILabel = {
         let label = UILabel()
         label.text = NSLocalizedString("heic_conversion_title", comment: "")
-        label.font = .systemFont(ofSize: 24, weight: .bold)
+        label.font = Theme.font(.title1, weight: .bold)
+        label.adjustsFontForContentSizeCategory = true
         label.textColor = .label
         label.numberOfLines = 0
+        label.accessibilityTraits = .header
         return label
     }()
 
     private lazy var descriptionLabel: UILabel = {
         let label = UILabel()
         label.text = NSLocalizedString("heic_conversion_desc", comment: "")
-        label.font = .systemFont(ofSize: 14)
+        label.font = Theme.font(.subheadline)
+        label.adjustsFontForContentSizeCategory = true
         label.textColor = .secondaryLabel
         label.numberOfLines = 0
         return label
     }()
 
     private lazy var selectButton: UIButton = {
-        let button = UIButton(type: .system)
-        button.setTitle(NSLocalizedString("select_images", comment: ""), for: .normal)
-        button.setImage(UIImage(systemName: "photo.on.rectangle.angled"), for: .normal)
-        button.backgroundColor = .speedMain0
-        button.setTitleColor(.white, for: .normal)
-        button.tintColor = .white
-        button.layer.cornerRadius = 12
-        button.titleLabel?.font = .systemFont(ofSize: 16, weight: .semibold)
+        let button = Theme.primaryButton(
+            title: NSLocalizedString("select_images", comment: ""),
+            symbol: "photo.on.rectangle.angled"
+        )
         button.addTarget(self, action: #selector(selectImagesTapped), for: .touchUpInside)
-        button.translatesAutoresizingMaskIntoConstraints = false
-        button.heightAnchor.constraint(equalToConstant: 50).isActive = true
         return button
     }()
 
     private lazy var selectedCountLabel: UILabel = {
         let label = UILabel()
-        label.font = .systemFont(ofSize: 14)
+        label.font = Theme.font(.footnote, weight: .medium)
+        label.adjustsFontForContentSizeCategory = true
         label.textColor = .secondaryLabel
         label.textAlignment = .center
         label.numberOfLines = 0
@@ -94,6 +93,7 @@ final class HEICConversionViewController: UIViewController {
         let layout = UICollectionViewFlowLayout()
         layout.scrollDirection = .horizontal
         layout.itemSize = CGSize(width: 80, height: 80)
+        layout.sectionInset = UIEdgeInsets(top: 4, left: 2, bottom: 4, right: 2)
         layout.minimumInteritemSpacing = 8
         layout.minimumLineSpacing = 8
 
@@ -104,20 +104,16 @@ final class HEICConversionViewController: UIViewController {
         collectionView.delegate = self
         collectionView.dataSource = self
         collectionView.translatesAutoresizingMaskIntoConstraints = false
-        collectionView.heightAnchor.constraint(equalToConstant: 90).isActive = true
+        collectionView.heightAnchor.constraint(equalToConstant: 92).isActive = true
         return collectionView
     }()
 
-    private lazy var settingsView: UIView = {
-        let view = UIView()
-        view.backgroundColor = .secondarySystemBackground
-        view.layer.cornerRadius = 12
-        return view
-    }()
+    private lazy var settingsView: CardView = CardView()
 
     private lazy var formatSegment: UISegmentedControl = {
         let segment = UISegmentedControl(items: ImageFormat.allCases.map { $0.rawValue.uppercased() })
         segment.selectedSegmentIndex = 0
+        Self.style(segment)
         segment.addTarget(self, action: #selector(formatChanged), for: .valueChanged)
         return segment
     }()
@@ -132,13 +128,14 @@ final class HEICConversionViewController: UIViewController {
             NSLocalizedString("low", comment: "")
         ])
         segment.selectedSegmentIndex = 0
+        Self.style(segment)
         segment.addTarget(self, action: #selector(qualityChanged), for: .valueChanged)
         return segment
     }()
 
     private lazy var progressView: UIProgressView = {
         let progressView = UIProgressView(progressViewStyle: .default)
-        progressView.progressTintColor = .speedMain0
+        progressView.progressTintColor = Theme.brand
         progressView.isHidden = true
         return progressView
     }()
@@ -154,38 +151,38 @@ final class HEICConversionViewController: UIViewController {
 
     private lazy var resultLabel: UILabel = {
         let label = UILabel()
-        label.font = .systemFont(ofSize: 14)
-        label.textColor = .speedMain0
+        label.font = Theme.font(.subheadline, weight: .medium)
+        label.adjustsFontForContentSizeCategory = true
+        label.textColor = Theme.positive
         label.textAlignment = .center
         label.numberOfLines = 0
-        label.isHidden = true
         return label
     }()
 
+    private lazy var resultCard: CardView = {
+        let card = CardView()
+        card.backgroundColor = Theme.positiveSoft
+        card.embed(resultLabel, insets: UIEdgeInsets(top: 14, left: 16, bottom: 14, right: 16))
+        card.isHidden = true
+        return card
+    }()
+
     private lazy var convertButton: UIButton = {
-        let button = UIButton(type: .system)
-        button.setTitle(NSLocalizedString("convert", comment: ""), for: .normal)
-        button.backgroundColor = .speedMain0
-        button.setTitleColor(.white, for: .normal)
-        button.layer.cornerRadius = 25
-        button.titleLabel?.font = .systemFont(ofSize: 18, weight: .bold)
+        let button = Theme.primaryButton(
+            title: NSLocalizedString("convert", comment: ""),
+            symbol: "arrow.triangle.2.circlepath"
+        )
         button.addTarget(self, action: #selector(convertTapped), for: .touchUpInside)
-        button.translatesAutoresizingMaskIntoConstraints = false
-        button.heightAnchor.constraint(equalToConstant: 50).isActive = true
         return button
     }()
 
     private lazy var saveButton: UIButton = {
-        let button = UIButton(type: .system)
-        button.setTitle(NSLocalizedString("save_all", comment: ""), for: .normal)
-        button.backgroundColor = .systemGreen
-        button.setTitleColor(.white, for: .normal)
-        button.layer.cornerRadius = 25
-        button.titleLabel?.font = .systemFont(ofSize: 18, weight: .bold)
+        let button = Theme.primaryButton(
+            title: NSLocalizedString("save_all", comment: ""),
+            symbol: "arrow.down.to.line"
+        )
         button.addTarget(self, action: #selector(saveTapped), for: .touchUpInside)
         button.isHidden = true
-        button.translatesAutoresizingMaskIntoConstraints = false
-        button.heightAnchor.constraint(equalToConstant: 50).isActive = true
         return button
     }()
 
@@ -215,25 +212,30 @@ final class HEICConversionViewController: UIViewController {
     // MARK: - Setup
 
     private func setupUI() {
-        view.backgroundColor = .systemBackground
+        view.backgroundColor = Theme.background
+        navigationController?.navigationBar.isHidden = true
 
         view.addSubview(scrollView)
+        view.addSubview(adView)
         scrollView.addSubview(contentStackView)
 
         let formatLabel = UILabel()
         formatLabel.text = NSLocalizedString("output_format", comment: "")
-        formatLabel.font = .systemFont(ofSize: 14, weight: .medium)
+        formatLabel.font = Theme.font(.subheadline, weight: .semibold)
+        formatLabel.adjustsFontForContentSizeCategory = true
 
         let qualityLabel = UILabel()
         qualityLabel.text = NSLocalizedString("image_quality", comment: "")
-        qualityLabel.font = .systemFont(ofSize: 14, weight: .medium)
+        qualityLabel.font = Theme.font(.subheadline, weight: .semibold)
+        qualityLabel.adjustsFontForContentSizeCategory = true
 
         let settingsStack = UIStackView(arrangedSubviews: [
             formatLabel, formatSegment,
             qualityLabel, qualitySegment
         ])
         settingsStack.axis = .vertical
-        settingsStack.spacing = 8
+        settingsStack.spacing = 10
+        settingsStack.setCustomSpacing(18, after: formatSegment)
         settingsStack.translatesAutoresizingMaskIntoConstraints = false
 
         settingsView.addSubview(settingsStack)
@@ -244,7 +246,6 @@ final class HEICConversionViewController: UIViewController {
             settingsStack.bottomAnchor.constraint(equalTo: settingsView.bottomAnchor, constant: -16)
         ])
 
-        contentStackView.addArrangedSubview(adView)
         contentStackView.addArrangedSubview(titleLabel)
         contentStackView.addArrangedSubview(descriptionLabel)
         contentStackView.addArrangedSubview(selectButton)
@@ -253,7 +254,7 @@ final class HEICConversionViewController: UIViewController {
         contentStackView.addArrangedSubview(settingsView)
         contentStackView.addArrangedSubview(progressView)
         contentStackView.addArrangedSubview(progressLabel)
-        contentStackView.addArrangedSubview(resultLabel)
+        contentStackView.addArrangedSubview(resultCard)
         contentStackView.addArrangedSubview(buttonStackView)
 
         collectionView.isHidden = true
@@ -266,15 +267,19 @@ final class HEICConversionViewController: UIViewController {
             scrollView.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
             scrollView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             scrollView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            scrollView.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor),
+            scrollView.bottomAnchor.constraint(equalTo: adView.topAnchor),
 
-            contentStackView.topAnchor.constraint(equalTo: scrollView.topAnchor, constant: 16),
+            adView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            adView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            adView.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor),
+
+            contentStackView.topAnchor.constraint(equalTo: scrollView.topAnchor, constant: 12),
             contentStackView.leadingAnchor.constraint(equalTo: scrollView.leadingAnchor, constant: 20),
             contentStackView.trailingAnchor.constraint(equalTo: scrollView.trailingAnchor, constant: -20),
             contentStackView.bottomAnchor.constraint(equalTo: scrollView.bottomAnchor, constant: -16),
             contentStackView.widthAnchor.constraint(equalTo: scrollView.widthAnchor, constant: -40),
 
-            adView.heightAnchor.constraint(equalToConstant: 55)
+            adView.heightAnchor.constraint(equalToConstant: 56)
         ])
     }
 
@@ -297,7 +302,7 @@ final class HEICConversionViewController: UIViewController {
 
         viewModel.isSaving.observe(on: self) { [weak self] isSaving in
             self?.saveButton.isEnabled = !isSaving
-            self?.saveButton.alpha = isSaving ? 0.5 : 1.0
+            self?.saveButton.configuration?.showsActivityIndicator = isSaving
         }
 
         // 1회성 이벤트는 클로저로 받는다. (Observable이면 화면 재진입 시 지난 알럿이 다시 뜬다)
@@ -310,8 +315,16 @@ final class HEICConversionViewController: UIViewController {
             let message = result.isCompleteSuccess
                 ? String(format: NSLocalizedString("images_saved_format", comment: ""), result.savedCount)
                 : String(format: NSLocalizedString("images_saved_partial_format", comment: ""), result.savedCount, result.total)
+            result.isCompleteSuccess ? Haptics.success() : Haptics.warning()
             self.showAlert(title: NSLocalizedString("save_complete", comment: ""), message: message)
         }
+    }
+
+    private static func style(_ segment: UISegmentedControl) {
+        segment.selectedSegmentTintColor = Theme.brand
+        segment.setTitleTextAttributes([.foregroundColor: Theme.onBrand], for: .selected)
+        segment.setTitleTextAttributes([.foregroundColor: UIColor.label], for: .normal)
+        segment.heightAnchor.constraint(greaterThanOrEqualToConstant: 38).isActive = true
     }
 
     // MARK: - Actions
@@ -366,7 +379,7 @@ final class HEICConversionViewController: UIViewController {
     private func render(results: [ConversionResult]) {
         let hasResults = !results.isEmpty
         saveButton.isHidden = !hasResults
-        resultLabel.isHidden = !hasResults
+        resultCard.isHidden = !hasResults
 
         guard hasResults else {
             resultLabel.text = nil
@@ -411,7 +424,7 @@ final class HEICConversionViewController: UIViewController {
         let converting = isConverting ?? viewModel.isConverting.value
         let enabled = !viewModel.selectedImages.value.isEmpty && !converting
         convertButton.isEnabled = enabled
-        convertButton.alpha = enabled ? 1.0 : 0.5
+        convertButton.configuration?.showsActivityIndicator = converting
     }
 
     private func showAlert(title: String, message: String) {
@@ -466,7 +479,8 @@ final class ImageThumbnailCell: UICollectionViewCell {
         let imageView = UIImageView()
         imageView.contentMode = .scaleAspectFill
         imageView.clipsToBounds = true
-        imageView.layer.cornerRadius = 8
+        imageView.layer.cornerRadius = 12
+        imageView.layer.cornerCurve = .continuous
         imageView.backgroundColor = .secondarySystemFill
         imageView.translatesAutoresizingMaskIntoConstraints = false
         return imageView
@@ -477,7 +491,8 @@ final class ImageThumbnailCell: UICollectionViewCell {
         label.text = "HEIC"
         label.font = .systemFont(ofSize: 8, weight: .bold)
         label.textColor = .white
-        label.backgroundColor = .systemOrange
+        label.backgroundColor = Theme.brand
+        label.textColor = Theme.onBrand
         label.textAlignment = .center
         label.layer.cornerRadius = 4
         label.clipsToBounds = true

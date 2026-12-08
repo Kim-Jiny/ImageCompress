@@ -75,3 +75,15 @@
 "error_conversion_failed" = "Image conversion failed.";
 "error_unsupported_format" = "Unsupported image format.";
 "error_save_failed" = "Failed to save the image.";
+
+// Redesign
+"compress_empty_title" = "Make your photos lighter";
+"compress_empty_body" = "Pick photos to shrink their file size.\nEverything is processed on your device.";
+"save" = "Save";
+"share" = "Share";
+"add_photos" = "Add photos";
+"remove_photo" = "Remove photo";
+"previous_photo" = "Previous photo";
+"next_photo" = "Next photo";
+"total_summary_format" = "All %1$d photos: %2$@ → %3$@";
+"app_info" = "App Info";

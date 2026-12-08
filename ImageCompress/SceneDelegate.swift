@@ -25,6 +25,8 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 
         let window = UIWindow(windowScene: windowScene)
         let navigationController = UINavigationController()
+        // 각 탭이 자기 헤더를 직접 그린다. 시스템 내비게이션 바는 쓰지 않는다.
+        navigationController.setNavigationBarHidden(true, animated: false)
         window.rootViewController = navigationController
         self.window = window
 

@@ -70,3 +70,15 @@
 "error_conversion_failed" = "画像の変換に失敗しました。";
 "error_unsupported_format" = "サポートされていない画像フォーマットです。";
 "error_save_failed" = "画像の保存に失敗しました。";
+
+// Redesign
+"compress_empty_title" = "写真の容量を小さくしましょう";
+"compress_empty_body" = "写真を選ぶとファイルサイズを小さくします。\nすべての処理は端末内で行われます。";
+"save" = "保存";
+"share" = "共有";
+"add_photos" = "写真を追加";
+"remove_photo" = "写真を削除";
+"previous_photo" = "前の写真";
+"next_photo" = "次の写真";
+"total_summary_format" = "全%1$d枚: %2$@ → %3$@";
+"app_info" = "アプリ情報";

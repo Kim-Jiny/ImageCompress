@@ -70,3 +70,15 @@
 "error_conversion_failed" = "Bildkonvertierung fehlgeschlagen.";
 "error_unsupported_format" = "Nicht unterstütztes Bildformat.";
 "error_save_failed" = "Bild konnte nicht gespeichert werden.";
+
+// Redesign
+"compress_empty_title" = "Fotos kleiner machen";
+"compress_empty_body" = "Wähle Fotos aus, um ihre Dateigröße zu verringern.\nAlles wird auf deinem Gerät verarbeitet.";
+"save" = "Sichern";
+"share" = "Teilen";
+"add_photos" = "Fotos hinzufügen";
+"remove_photo" = "Foto entfernen";
+"previous_photo" = "Vorheriges Foto";
+"next_photo" = "Nächstes Foto";
+"total_summary_format" = "Alle %1$d Fotos: %2$@ → %3$@";
+"app_info" = "App-Info";

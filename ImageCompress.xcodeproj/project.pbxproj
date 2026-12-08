@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		CA0000A12D000A12000000CA /* DesignSystem.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA0000A02D000A02000000CA /* DesignSystem.swift */; };
 		303398F32CE1F60700977E8A /* PhotoLibraryPermissionDataSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = 303398F22CE1F60700977E8A /* PhotoLibraryPermissionDataSource.swift */; };
 		303398F52CE1F63A00977E8A /* PermissionUseCase.swift in Sources */ = {isa = PBXBuildFile; fileRef = 303398F42CE1F63A00977E8A /* PermissionUseCase.swift */; };
 		303398F72CE1F6F800977E8A /* PermissionRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = 303398F62CE1F6F800977E8A /* PermissionRepository.swift */; };
@@ -28,8 +29,6 @@
 		30BBAA322CB5057D00A84090 /* Observable.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30BBAA312CB5057D00A84090 /* Observable.swift */; };
 		30BBAA372CB5075C00A84090 /* DispatchQueueType.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30BBAA362CB5075C00A84090 /* DispatchQueueType.swift */; };
 		30BBAA4F2CB5143F00A84090 /* CompressTabViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30BBAA4C2CB5143F00A84090 /* CompressTabViewController.swift */; };
-		30BBAA532CB517AA00A84090 /* StoryboardInstantiable.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30BBAA522CB517AA00A84090 /* StoryboardInstantiable.swift */; };
-		30BBAA552CB517E400A84090 /* MainViewController.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 30BBAA542CB517E400A84090 /* MainViewController.storyboard */; };
 		30BBAA592CB522FA00A84090 /* AppColors.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 30BBAA582CB522FA00A84090 /* AppColors.xcassets */; };
 		30BBAA5E2CB8FFCE00A84090 /* AppSettingTabViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30BBAA5D2CB8FFCE00A84090 /* AppSettingTabViewController.swift */; };
 		30BBAA7C2CB9121B00A84090 /* UserDefaultsManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30BBAA7B2CB9121B00A84090 /* UserDefaultsManager.swift */; };
@@ -83,6 +82,7 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		CA0000A02D000A02000000CA /* DesignSystem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignSystem.swift; sourceTree = "<group>"; };
 		303398F22CE1F60700977E8A /* PhotoLibraryPermissionDataSource.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoLibraryPermissionDataSource.swift; sourceTree = "<group>"; };
 		303398F42CE1F63A00977E8A /* PermissionUseCase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PermissionUseCase.swift; sourceTree = "<group>"; };
 		303398F62CE1F6F800977E8A /* PermissionRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PermissionRepository.swift; sourceTree = "<group>"; };
@@ -114,8 +114,6 @@
 		30BBAA312CB5057D00A84090 /* Observable.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Observable.swift; sourceTree = "<group>"; };
 		30BBAA362CB5075C00A84090 /* DispatchQueueType.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DispatchQueueType.swift; sourceTree = "<group>"; };
 		30BBAA4C2CB5143F00A84090 /* CompressTabViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CompressTabViewController.swift; sourceTree = "<group>"; };
-		30BBAA522CB517AA00A84090 /* StoryboardInstantiable.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoryboardInstantiable.swift; sourceTree = "<group>"; };
-		30BBAA542CB517E400A84090 /* MainViewController.storyboard */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; path = MainViewController.storyboard; sourceTree = "<group>"; };
 		30BBAA582CB522FA00A84090 /* AppColors.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = AppColors.xcassets; sourceTree = "<group>"; };
 		30BBAA5D2CB8FFCE00A84090 /* AppSettingTabViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSettingTabViewController.swift; sourceTree = "<group>"; };
 		30BBAA7B2CB9121B00A84090 /* UserDefaultsManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UserDefaultsManager.swift; sourceTree = "<group>"; };
@@ -321,6 +319,7 @@
 				30BBAA3A2CB5096500A84090 /* Extenstions */,
 				30BBAA302CB5057000A84090 /* Protocols */,
 				CA0000502D000050000000CA /* ThumbnailLoader.swift */,
+				CA0000A02D000A02000000CA /* DesignSystem.swift */,
 			);
 			path = Utils;
 			sourceTree = "<group>";
@@ -338,7 +337,6 @@
 			children = (
 				30BBAA7B2CB9121B00A84090 /* UserDefaultsManager.swift */,
 				30BBAA362CB5075C00A84090 /* DispatchQueueType.swift */,
-				30BBAA522CB517AA00A84090 /* StoryboardInstantiable.swift */,
 			);
 			path = Common;
 			sourceTree = "<group>";
@@ -383,7 +381,6 @@
 			isa = PBXGroup;
 			children = (
 				30BBAA2A2CB5038E00A84090 /* MainViewController.swift */,
-				30BBAA542CB517E400A84090 /* MainViewController.storyboard */,
 				30BBAA4C2CB5143F00A84090 /* CompressTabViewController.swift */,
 				30BBAA5D2CB8FFCE00A84090 /* AppSettingTabViewController.swift */,
 			);
@@ -786,7 +783,6 @@
 				30BBA9FB2CB501E400A84090 /* Assets.xcassets in Resources */,
 				30BBAA592CB522FA00A84090 /* AppColors.xcassets in Resources */,
 				3052B1E92D2E3CBB00145BC3 /* Localizable.strings in Resources */,
-				30BBAA552CB517E400A84090 /* MainViewController.storyboard in Resources */,
 				30BBA9FE2CB501E400A84090 /* Base in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -813,6 +809,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				CA0000512D000051000000CA /* ThumbnailLoader.swift in Sources */,
+				CA0000A12D000A12000000CA /* DesignSystem.swift in Sources */,
 				30BBAA322CB5057D00A84090 /* Observable.swift in Sources */,
 				30BBAA5E2CB8FFCE00A84090 /* AppSettingTabViewController.swift in Sources */,
 				30BBAA232CB5028000A84090 /* AppFlowCoordinator.swift in Sources */,
@@ -828,7 +825,6 @@
 				30BBAA4F2CB5143F00A84090 /* CompressTabViewController.swift in Sources */,
 				3033991A2CE5F63200977E8A /* FetchAppVersionUseCase.swift in Sources */,
 				30BBA9F22CB501E300A84090 /* AppDelegate.swift in Sources */,
-				30BBAA532CB517AA00A84090 /* StoryboardInstantiable.swift in Sources */,
 				303398F52CE1F63A00977E8A /* PermissionUseCase.swift in Sources */,
 				30BBA9F42CB501E300A84090 /* SceneDelegate.swift in Sources */,
 				CA0000012D000001000000CA /* CompressedImage.swift in Sources */,
@@ -1070,7 +1066,6 @@
 				INFOPLIST_KEY_UILaunchStoryboardName = LaunchScreen;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
-				INFOPLIST_KEY_UIUserInterfaceStyle = Light;
 				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -1104,7 +1099,6 @@
 				INFOPLIST_KEY_UILaunchStoryboardName = LaunchScreen;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
-				INFOPLIST_KEY_UIUserInterfaceStyle = Light;
 				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",

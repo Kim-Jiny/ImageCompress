@@ -2,15 +2,14 @@
 //  AppSettingTabViewController.swift
 //  ImageCompress
 //
-//  Created by 김미진 on 10/11/24.
-//  Refactored for Clean Architecture
+//  Created by 김미진 on 10/8/24.
+//  Redesigned: 코드 기반 grouped 리스트, 다크 모드 지원
 //
 
-import Foundation
 import UIKit
 import MessageUI
 
-final class AppSettingTabViewController: UIViewController, StoryboardInstantiable, MFMailComposeViewControllerDelegate {
+final class AppSettingTabViewController: UIViewController, MFMailComposeViewControllerDelegate {
 
     // MARK: - Dependencies
     var viewModel: MainViewModel?
@@ -21,86 +20,107 @@ final class AppSettingTabViewController: UIViewController, StoryboardInstantiabl
         adService ?? AdmobService.shared
     }
 
-    /// 주입되지 않으면 기본 구현을 쓴다. 포맷을 쓰기도 하므로 매번 새로 만들지 않고 한 번만 해석한다.
     private lazy var resolvedSettingsRepository: SettingsRepository = settingsRepository ?? DefaultSettingsRepository()
 
-    // MARK: - Outlets
-    @IBOutlet weak var appUpdateView: UIView!
-    @IBOutlet weak var appUpdateBtn: UIButton!
-    @IBOutlet weak var nowAppVersion: UILabel!
-    @IBOutlet weak var newAppVersion: UILabel!
-    @IBOutlet weak var safeAreaTopConstraints: NSLayoutConstraint!
-    @IBOutlet weak var adView: UIView!
+    // MARK: - State
 
-    @IBOutlet weak var contactUsLB: UILabel!
-    @IBOutlet weak var extensionLB: UILabel!
-    @IBOutlet weak var extensionBtn: UIButton!
-    @IBOutlet weak var imageFormatLB: UILabel!
+    private enum Section: Int, CaseIterable {
+        case output
+        case info
+        case support
+    }
+
+    private enum InfoRow {
+        case version
+        case update
+    }
+
+    private var latestVersion: String?
+    private var isUpdateAvailable = false
+    private var hasCheckedVersion = false
+
+    private var infoRows: [InfoRow] {
+        isUpdateAvailable ? [.version, .update] : [.version]
+    }
+
+    // MARK: - UI
+
+    private lazy var titleLabel: UILabel = {
+        let label = Theme.label(.largeTitle, weight: .bold)
+        label.text = NSLocalizedString("setting", comment: "")
+        label.accessibilityTraits = .header
+        return label
+    }()
+
+    private lazy var tableView: UITableView = {
+        let tableView = UITableView(frame: .zero, style: .insetGrouped)
+        tableView.backgroundColor = .clear
+        tableView.dataSource = self
+        tableView.delegate = self
+        tableView.translatesAutoresizingMaskIntoConstraints = false
+        return tableView
+    }()
+
+    private lazy var adView: UIView = {
+        let view = UIView()
+        view.translatesAutoresizingMaskIntoConstraints = false
+        view.heightAnchor.constraint(equalToConstant: 56).isActive = true
+        return view
+    }()
 
     // MARK: - Lifecycle
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        setupViews()
+        view.backgroundColor = Theme.background
+        navigationController?.navigationBar.isHidden = true
+
+        setupLayout()
         loadVersionInfo()
     }
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
-        // 레이아웃이 끝난 뒤에야 정확한 폭으로 adaptive 배너를 만들 수 있다.
         effectiveAdService.configureBanner(in: adView, from: self, type: .settingBanner)
     }
 
     // MARK: - Setup
 
-    private func setupViews() {
-        contactUsLB.text = NSLocalizedString("contact_us", comment: "")
-        extensionLB.text = NSLocalizedString("photo_extension_settings", comment: "")
+    private func setupLayout() {
+        view.addSubview(titleLabel)
+        view.addSubview(tableView)
+        view.addSubview(adView)
+        titleLabel.translatesAutoresizingMaskIntoConstraints = false
 
-        appUpdateBtn.setTitle(NSLocalizedString("update_new_version", comment: ""), for: .normal)
-        appUpdateBtn.layer.cornerRadius = 20
-        appUpdateBtn.layer.borderWidth = 2
-        appUpdateBtn.layer.borderColor = UIColor.speedMain4.cgColor
+        NSLayoutConstraint.activate([
+            titleLabel.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 12),
+            titleLabel.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: Theme.margin + 16),
+            titleLabel.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -Theme.margin),
 
-        extensionBtn.menu = makeFormatMenu()
-        extensionBtn.showsMenuAsPrimaryAction = true
-        imageFormatLB.text = resolvedSettingsRepository.imageFormat.rawValue
+            adView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            adView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            adView.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor),
+
+            tableView.topAnchor.constraint(equalTo: titleLabel.bottomAnchor, constant: 8),
+            tableView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            tableView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            tableView.bottomAnchor.constraint(equalTo: adView.topAnchor)
+        ])
     }
 
     private func loadVersionInfo() {
-        guard let currentVersion = currentAppVersion() else {
-            newAppVersion.isHidden = true
-            nowAppVersion.isHidden = true
-            appUpdateView.isHidden = true
-            return
-        }
+        guard let currentVersion = currentAppVersion() else { return }
 
-        nowAppVersion.isHidden = false
-        nowAppVersion.text = String(format: "current_version".localized, currentVersion)
-
-        // 응답이 오기 전에는 최신 여부를 알 수 없으므로 아무것도 단정하지 않는다.
-        newAppVersion.isHidden = true
-        appUpdateView.isHidden = true
-
-        viewModel?.loadLatestVersion { [weak self] latestVersion in
+        viewModel?.loadLatestVersion { [weak self] latest in
             guard let self else { return }
 
-            guard let latestVersion,
-                  currentVersion.compare(latestVersion, options: .numeric) == .orderedAscending else {
-                // 최신 버전이거나 조회에 실패한 경우
-                self.newAppVersion.isHidden = false
-                self.newAppVersion.font = .systemFont(ofSize: 10)
-                self.newAppVersion.textColor = .speedMain2
-                self.newAppVersion.text = NSLocalizedString("latest_version", comment: "")
-                self.appUpdateView.isHidden = true
-                return
-            }
+            self.hasCheckedVersion = true
+            self.latestVersion = latest
+            self.isUpdateAvailable = latest.map {
+                currentVersion.compare($0, options: .numeric) == .orderedAscending
+            } ?? false
 
-            self.newAppVersion.isHidden = false
-            self.newAppVersion.font = .systemFont(ofSize: 12)
-            self.newAppVersion.textColor = .speedMain0
-            self.newAppVersion.text = String(format: NSLocalizedString("not_latest_version", comment: ""), latestVersion)
-            self.appUpdateView.isHidden = false
+            self.tableView.reloadSections(IndexSet(integer: Section.info.rawValue), with: .automatic)
         }
     }
 
@@ -108,27 +128,47 @@ final class AppSettingTabViewController: UIViewController, StoryboardInstantiabl
         Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String
     }
 
-    /// 저장 포맷 선택 메뉴. 저장은 SettingsRepository 한 곳으로만 이뤄진다.
+    private func makeFormatMenuButton() -> UIButton {
+        var config = UIButton.Configuration.plain()
+        config.title = resolvedSettingsRepository.imageFormat.rawValue.uppercased()
+        config.image = UIImage(systemName: "chevron.up.chevron.down")
+        config.imagePlacement = .trailing
+        config.imagePadding = 6
+        config.baseForegroundColor = Theme.brand
+        config.preferredSymbolConfigurationForImage = UIImage.SymbolConfiguration(pointSize: 11, weight: .semibold)
+
+        let button = UIButton(configuration: config)
+        button.menu = makeFormatMenu()
+        button.showsMenuAsPrimaryAction = true
+        button.accessibilityLabel = NSLocalizedString("photo_extension_settings", comment: "")
+        button.sizeToFit()
+        return button
+    }
+
     private func makeFormatMenu() -> UIMenu {
+        let current = resolvedSettingsRepository.imageFormat
         let actions = ImageFormat.allCases.map { format in
-            UIAction(title: format.rawValue) { [weak self] _ in
+            UIAction(
+                title: format.rawValue.uppercased(),
+                state: format == current ? .on : .off
+            ) { [weak self] _ in
                 guard let self else { return }
+                Haptics.selection()
                 self.resolvedSettingsRepository.imageFormat = format
-                self.imageFormatLB.text = format.rawValue
+                self.tableView.reloadSections(IndexSet(integer: Section.output.rawValue), with: .none)
             }
         }
-
         return UIMenu(title: NSLocalizedString("photo_extension_settings", comment: ""), children: actions)
     }
 
     // MARK: - Actions
 
-    @IBAction func appUpdateBtn(_ sender: Any) {
+    private func openAppStore() {
         guard let url = URL(string: "https://apps.apple.com/app/id6739937905") else { return }
         UIApplication.shared.open(url)
     }
 
-    @IBAction func sendDeveloper(_ sender: Any) {
+    private func sendDeveloper() {
         guard MFMailComposeViewController.canSendMail() else {
             showAlert(title: "error".localized, message: "email_error1".localized)
             return
@@ -165,10 +205,8 @@ final class AppSettingTabViewController: UIViewController, StoryboardInstantiabl
                     message: NSLocalizedString("email_saved_body", comment: "")
                 )
             case .cancelled:
-                self.showAlert(
-                    title: NSLocalizedString("email_canceled_title", comment: ""),
-                    message: NSLocalizedString("email_canceled_body", comment: "")
-                )
+                // 사용자가 직접 닫은 것이므로 알럿을 띄우지 않는다.
+                break
             case .failed:
                 self.showAlert(
                     title: NSLocalizedString("email_failed_title", comment: ""),
@@ -183,12 +221,112 @@ final class AppSettingTabViewController: UIViewController, StoryboardInstantiabl
         }
     }
 
-    // MARK: - Alert
-
     private func showAlert(title: String, message: String) {
         let alert = UIAlertController(title: title, message: message, preferredStyle: .alert)
-        // 키는 소문자 "ok". 대문자 "OK"로 조회하면 번역이 없어 키 문자열이 그대로 노출된다.
         alert.addAction(UIAlertAction(title: NSLocalizedString("ok", comment: "OK"), style: .default))
         present(alert, animated: true)
+    }
+}
+
+// MARK: - UITableViewDataSource
+
+extension AppSettingTabViewController: UITableViewDataSource {
+
+    func numberOfSections(in tableView: UITableView) -> Int {
+        Section.allCases.count
+    }
+
+    func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
+        switch Section(rawValue: section) {
+        case .output: return 1
+        case .info: return infoRows.count
+        case .support: return 1
+        case .none: return 0
+        }
+    }
+
+    func tableView(_ tableView: UITableView, titleForHeaderInSection section: Int) -> String? {
+        switch Section(rawValue: section) {
+        case .output: return NSLocalizedString("output_format", comment: "")
+        case .info: return NSLocalizedString("app_info", comment: "")
+        case .support, .none: return nil
+        }
+    }
+
+    func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
+        let cell = UITableViewCell(style: .default, reuseIdentifier: nil)
+        var content = cell.defaultContentConfiguration()
+        content.textProperties.font = Theme.font(.body)
+        cell.backgroundColor = Theme.card
+        cell.accessoryView = nil
+        cell.accessoryType = .none
+        cell.selectionStyle = .none
+
+        switch Section(rawValue: indexPath.section) {
+        case .output:
+            content.text = NSLocalizedString("photo_extension_settings", comment: "")
+            content.image = UIImage(systemName: "photo")
+            content.imageProperties.tintColor = Theme.brand
+            cell.accessoryView = makeFormatMenuButton()
+
+        case .info:
+            switch infoRows[indexPath.row] {
+            case .version:
+                content.text = String(format: "current_version".localized, currentAppVersion() ?? "-")
+                content.image = UIImage(systemName: "info.circle")
+                content.imageProperties.tintColor = Theme.brand
+
+                if isUpdateAvailable, let latestVersion {
+                    content.secondaryText = String(
+                        format: NSLocalizedString("not_latest_version", comment: ""), latestVersion
+                    )
+                    content.secondaryTextProperties.color = Theme.caution
+                } else if hasCheckedVersion, latestVersion != nil {
+                    content.secondaryText = NSLocalizedString("latest_version", comment: "")
+                    content.secondaryTextProperties.color = Theme.positive
+                }
+                content.secondaryTextProperties.font = Theme.font(.footnote)
+
+            case .update:
+                content.text = NSLocalizedString("update_new_version", comment: "")
+                content.textProperties.color = Theme.brand
+                content.textProperties.font = Theme.font(.body, weight: .semibold)
+                content.image = UIImage(systemName: "arrow.down.app")
+                content.imageProperties.tintColor = Theme.brand
+                cell.accessoryType = .disclosureIndicator
+                cell.selectionStyle = .default
+            }
+
+        case .support:
+            content.text = NSLocalizedString("contact_us", comment: "")
+            content.image = UIImage(systemName: "envelope")
+            content.imageProperties.tintColor = Theme.brand
+            cell.accessoryType = .disclosureIndicator
+            cell.selectionStyle = .default
+
+        case .none:
+            break
+        }
+
+        cell.contentConfiguration = content
+        return cell
+    }
+}
+
+// MARK: - UITableViewDelegate
+
+extension AppSettingTabViewController: UITableViewDelegate {
+
+    func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
+        tableView.deselectRow(at: indexPath, animated: true)
+
+        switch Section(rawValue: indexPath.section) {
+        case .info where infoRows[indexPath.row] == .update:
+            openAppStore()
+        case .support:
+            sendDeveloper()
+        default:
+            break
+        }
     }
 }

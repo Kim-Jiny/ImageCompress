@@ -70,3 +70,15 @@
 "error_conversion_failed" = "Penukaran imej gagal.";
 "error_unsupported_format" = "Format imej tidak disokong.";
 "error_save_failed" = "Gagal menyimpan imej.";
+
+// Redesign
+"compress_empty_title" = "Kecilkan saiz foto anda";
+"compress_empty_body" = "Pilih foto untuk mengecilkan saiz failnya.\nSemua diproses dalam peranti anda.";
+"save" = "Simpan";
+"share" = "Kongsi";
+"add_photos" = "Tambah foto";
+"remove_photo" = "Buang foto";
+"previous_photo" = "Foto sebelumnya";
+"next_photo" = "Foto seterusnya";
+"total_summary_format" = "Semua %1$d foto: %2$@ → %3$@";
+"app_info" = "Maklumat Apl";

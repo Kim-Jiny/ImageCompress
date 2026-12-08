@@ -3,54 +3,62 @@
 //  ImageCompress
 //
 //  Created by 김미진 on 10/8/24.
-//  Refactored for Clean Architecture
+//  Redesigned: 스토리보드 제거, 다크 모드 대응 탭바
 //
 
 import Foundation
 import UIKit
 
-final class MainViewController: UITabBarController, StoryboardInstantiable {
+final class MainViewController: UITabBarController {
 
-    private var viewModel: MainViewModel!
-    private var adService: AdService?
-    private var diContainer: MainSceneDIContainer?
+    private let viewModel: MainViewModel
+    private let adService: AdService?
+    private let diContainer: MainSceneDIContainer?
 
     // MARK: - Lifecycle
+
+    /// UITabBarController는 init 안에서 viewDidLoad까지 호출될 수 있다.
+    /// 의존성은 반드시 super.init 전에 채워 둬야 한다.
+    private init(viewModel: MainViewModel, adService: AdService?, diContainer: MainSceneDIContainer?) {
+        self.viewModel = viewModel
+        self.adService = adService
+        self.diContainer = diContainer
+        super.init(nibName: nil, bundle: nil)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
 
     static func create(
         with viewModel: MainViewModel,
         adService: AdService? = nil,
         diContainer: MainSceneDIContainer? = nil
     ) -> MainViewController {
-        let view = MainViewController.instantiateViewController()
-        view.viewModel = viewModel
-        view.adService = adService
-        view.diContainer = diContainer
-        return view
+        MainViewController(viewModel: viewModel, adService: adService, diContainer: diContainer)
     }
 
     override func viewDidLoad() {
         super.viewDidLoad()
         setupNavigationBar()
         setupViews()
+        setupTabBarAppearance()
         viewModel.viewDidLoad()
     }
 
     // MARK: - Private
 
-    /// 기존에는 UIViewController 전역 메서드 스위즐링으로 처리하던 부분이다.
-    /// 실제로 하는 일은 아래 두 줄뿐인데 스위즐링은 앱 안 모든 뷰 컨트롤러에 영향을 주므로 직접 설정한다.
     private func setupNavigationBar() {
-        navigationController?.navigationBar.barStyle = .black
+        navigationController?.navigationBar.isHidden = true
         navigationItem.backBarButtonItem = UIBarButtonItem(title: "", style: .plain, target: nil, action: nil)
     }
 
     private func setupViews() {
         let effectiveAdService = adService ?? AdmobService.shared
-        let storyboard = UIStoryboard(name: "MainViewController", bundle: nil)
 
         // 1. 압축 탭 (다중 이미지 지원)
-        let compressVC = CompressTabViewController.instantiateViewController(from: storyboard)
+        let compressVC = CompressTabViewController()
         compressVC.tabBarItem = UITabBarItem(
             title: NSLocalizedString("compress", comment: "용량 압축"),
             image: UIImage(systemName: "rectangle.compress.vertical"),
@@ -72,7 +80,7 @@ final class MainViewController: UITabBarController, StoryboardInstantiable {
         }
 
         // 3. 설정 탭
-        let settingVC = AppSettingTabViewController.instantiateViewController(from: storyboard)
+        let settingVC = AppSettingTabViewController()
         settingVC.tabBarItem = UITabBarItem(
             title: NSLocalizedString("setting", comment: "설정"),
             image: UIImage(systemName: "gearshape"),
@@ -84,7 +92,21 @@ final class MainViewController: UITabBarController, StoryboardInstantiable {
         controllers.append(settingVC)
 
         viewControllers = controllers
-        tabBar.tintColor = .speedMain0
-        tabBar.backgroundColor = .speedMain3
+    }
+
+    private func setupTabBarAppearance() {
+        let appearance = UITabBarAppearance()
+        appearance.configureWithDefaultBackground()
+
+        let item = UITabBarItemAppearance()
+        item.selected.iconColor = Theme.brand
+        item.selected.titleTextAttributes = [.foregroundColor: Theme.brand]
+        appearance.stackedLayoutAppearance = item
+        appearance.inlineLayoutAppearance = item
+        appearance.compactInlineLayoutAppearance = item
+
+        tabBar.standardAppearance = appearance
+        tabBar.scrollEdgeAppearance = appearance
+        tabBar.tintColor = Theme.brand
     }
 }

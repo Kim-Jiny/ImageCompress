@@ -74,3 +74,15 @@
 "error_conversion_failed" = "이미지 변환에 실패했습니다.";
 "error_unsupported_format" = "지원하지 않는 이미지 포맷입니다.";
 "error_save_failed" = "이미지 저장에 실패했습니다.";
+
+// Redesign
+"compress_empty_title" = "사진 용량을 줄여보세요";
+"compress_empty_body" = "사진을 고르면 용량을 줄여드려요.\n모든 처리는 기기 안에서만 이루어져요.";
+"save" = "저장";
+"share" = "공유";
+"add_photos" = "사진 추가";
+"remove_photo" = "사진 제거";
+"previous_photo" = "이전 사진";
+"next_photo" = "다음 사진";
+"total_summary_format" = "전체 %1$d장: %2$@ → %3$@";
+"app_info" = "앱 정보";

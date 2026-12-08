@@ -70,3 +70,15 @@
 "error_conversion_failed" = "Chuyển đổi ảnh thất bại.";
 "error_unsupported_format" = "Định dạng ảnh không được hỗ trợ.";
 "error_save_failed" = "Lưu ảnh thất bại.";
+
+// Redesign
+"compress_empty_title" = "Làm nhẹ ảnh của bạn";
+"compress_empty_body" = "Chọn ảnh để giảm dung lượng.\nMọi xử lý đều diễn ra trên thiết bị của bạn.";
+"save" = "Lưu";
+"share" = "Chia sẻ";
+"add_photos" = "Thêm ảnh";
+"remove_photo" = "Xóa ảnh";
+"previous_photo" = "Ảnh trước";
+"next_photo" = "Ảnh sau";
+"total_summary_format" = "Tất cả %1$d ảnh: %2$@ → %3$@";
+"app_info" = "Thông tin ứng dụng";
