@@ -99,3 +99,5 @@
 "save_to_files" = "ファイルに保存";
 "strip_metadata" = "位置情報・撮影情報を削除";
 "strip_metadata_footer" = "オンにすると、保存や共有時にGPS位置情報とカメラ情報が削除されます。オフにすると保持されます。";
+"advanced_settings" = "詳細設定";
+"heic_empty_title" = "HEIC写真を変換しましょう";

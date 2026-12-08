@@ -94,7 +94,7 @@ final class AppSettingTabViewController: UIViewController, MFMailComposeViewCont
 
         NSLayoutConstraint.activate([
             titleLabel.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 12),
-            titleLabel.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: Theme.margin + 16),
+            titleLabel.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: Theme.margin),
             titleLabel.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -Theme.margin),
 
             adView.leadingAnchor.constraint(equalTo: view.leadingAnchor),

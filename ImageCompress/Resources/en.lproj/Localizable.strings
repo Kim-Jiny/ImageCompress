@@ -104,3 +104,5 @@
 "save_to_files" = "Save to Files";
 "strip_metadata" = "Remove location & shooting info";
 "strip_metadata_footer" = "When on, GPS location and camera details are removed when you save or share. Turn off to keep them.";
+"advanced_settings" = "Advanced";
+"heic_empty_title" = "Convert HEIC photos";

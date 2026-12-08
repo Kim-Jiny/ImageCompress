@@ -99,3 +99,5 @@
 "save_to_files" = "Lưu vào Tệp";
 "strip_metadata" = "Xóa vị trí & thông tin chụp";
 "strip_metadata_footer" = "Khi bật, vị trí GPS và thông tin máy ảnh sẽ bị xóa khi lưu hoặc chia sẻ. Tắt để giữ lại.";
+"advanced_settings" = "Nâng cao";
+"heic_empty_title" = "Chuyển đổi ảnh HEIC";

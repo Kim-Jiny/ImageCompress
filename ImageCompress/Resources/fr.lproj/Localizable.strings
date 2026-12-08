@@ -99,3 +99,5 @@
 "save_to_files" = "Enregistrer dans Fichiers";
 "strip_metadata" = "Supprimer position et infos de prise de vue";
 "strip_metadata_footer" = "Activé, la position GPS et les infos de l’appareil sont supprimées à l’enregistrement ou au partage. Désactivez pour les conserver.";
+"advanced_settings" = "Avancé";
+"heic_empty_title" = "Convertissez vos photos HEIC";

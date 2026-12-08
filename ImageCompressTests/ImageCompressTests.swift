@@ -474,7 +474,8 @@ final class LocalizationTests: XCTestCase {
             "previous_photo", "next_photo", "total_summary_format", "app_info",
             "presets_title", "preset_original", "preset_email", "preset_social", "preset_smallest",
             "target_size_title", "target_size_body", "target_off", "compare_hint", "compare_original",
-            "share_current", "share_all_format", "save_to_files", "strip_metadata", "strip_metadata_footer"
+            "share_current", "share_all_format", "save_to_files", "strip_metadata", "strip_metadata_footer",
+            "advanced_settings", "heic_empty_title"
         ]
         let languages = ["ko", "en", "ja", "de", "fr", "vi", "ms"]
 

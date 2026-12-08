@@ -99,3 +99,5 @@
 "save_to_files" = "In Dateien sichern";
 "strip_metadata" = "Standort & Aufnahmedaten entfernen";
 "strip_metadata_footer" = "Wenn aktiviert, werden GPS-Standort und Kameradaten beim Sichern oder Teilen entfernt. Deaktivieren, um sie zu behalten.";
+"advanced_settings" = "Erweitert";
+"heic_empty_title" = "HEIC-Fotos konvertieren";

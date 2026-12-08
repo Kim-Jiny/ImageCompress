@@ -189,7 +189,7 @@ final class CompressTabViewController: UIViewController {
             previewImageView.leadingAnchor.constraint(equalTo: card.leadingAnchor),
             previewImageView.trailingAnchor.constraint(equalTo: card.trailingAnchor),
             previewImageView.bottomAnchor.constraint(equalTo: card.bottomAnchor),
-            previewImageView.heightAnchor.constraint(equalTo: previewImageView.widthAnchor, multiplier: 0.75),
+            previewImageView.heightAnchor.constraint(equalTo: previewImageView.widthAnchor, multiplier: 0.66),
 
             processingOverlay.topAnchor.constraint(equalTo: card.topAnchor),
             processingOverlay.leadingAnchor.constraint(equalTo: card.leadingAnchor),
@@ -279,6 +279,8 @@ final class CompressTabViewController: UIViewController {
 
     private let infoLabel = Theme.label(.footnote, color: .secondaryLabel, lines: 0)
 
+    private let savingsBar = SavingsBar()
+
     private let totalLabel: UILabel = {
         let label = Theme.label(.footnote, weight: .medium, color: Theme.brand, lines: 0)
         return label
@@ -298,11 +300,12 @@ final class CompressTabViewController: UIViewController {
         divider.translatesAutoresizingMaskIntoConstraints = false
         divider.heightAnchor.constraint(equalToConstant: 1 / UIScreen.main.scale).isActive = true
 
-        let stack = UIStackView(arrangedSubviews: [nameLabel, dateLabel, sizeRow, infoLabel, totalLabel])
+        let stack = UIStackView(arrangedSubviews: [nameLabel, dateLabel, sizeRow, savingsBar, infoLabel, totalLabel])
         stack.axis = .vertical
         stack.spacing = 4
         stack.setCustomSpacing(12, after: dateLabel)
-        stack.setCustomSpacing(8, after: sizeRow)
+        stack.setCustomSpacing(10, after: sizeRow)
+        stack.setCustomSpacing(10, after: savingsBar)
         stack.setCustomSpacing(10, after: infoLabel)
 
         card.embed(stack, insets: UIEdgeInsets(top: 16, left: 18, bottom: 16, right: 18))
@@ -344,6 +347,42 @@ final class CompressTabViewController: UIViewController {
         }
     }()
 
+    private var isAdvancedExpanded = false
+
+    private lazy var advancedToggle: UIButton = {
+        var config = UIButton.Configuration.plain()
+        config.title = NSLocalizedString("advanced_settings", comment: "")
+        config.image = UIImage(systemName: "chevron.down")
+        config.imagePlacement = .trailing
+        config.imagePadding = 6
+        config.baseForegroundColor = Theme.brand
+        config.contentInsets = NSDirectionalEdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0)
+        config.preferredSymbolConfigurationForImage = UIImage.SymbolConfiguration(pointSize: 12, weight: .bold)
+        config.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attributes in
+            var attributes = attributes
+            attributes.font = Theme.font(.subheadline, weight: .semibold)
+            return attributes
+        }
+        let button = UIButton(configuration: config)
+        button.contentHorizontalAlignment = .leading
+        button.addTarget(self, action: #selector(toggleAdvanced), for: .touchUpInside)
+        button.accessibilityTraits = .button
+        return button
+    }()
+
+    private lazy var advancedStack: UIStackView = {
+        let sizeBlock = makeSettingBlock(
+            title: NSLocalizedString("image_size", comment: ""),
+            body: NSLocalizedString("image_size_body", comment: ""),
+            control: sizeSegment
+        )
+        let stack = UIStackView(arrangedSubviews: [qualityBlock, sizeBlock])
+        stack.axis = .vertical
+        stack.spacing = 20
+        stack.isHidden = true
+        return stack
+    }()
+
     private lazy var qualityBlock = makeSettingBlock(
         title: NSLocalizedString("image_weight", comment: ""),
         body: NSLocalizedString("image_weight_body", comment: ""),
@@ -378,20 +417,16 @@ final class CompressTabViewController: UIViewController {
         presetBlock.axis = .vertical
         presetBlock.spacing = 10
 
-        let sizeBlock = makeSettingBlock(
-            title: NSLocalizedString("image_size", comment: ""),
-            body: NSLocalizedString("image_size_body", comment: ""),
-            control: sizeSegment
-        )
         let targetBlock = makeSettingBlock(
             title: NSLocalizedString("target_size_title", comment: ""),
             body: NSLocalizedString("target_size_body", comment: ""),
             control: targetSegment
         )
 
-        let stack = UIStackView(arrangedSubviews: [presetBlock, qualityBlock, sizeBlock, targetBlock])
+        let stack = UIStackView(arrangedSubviews: [presetBlock, targetBlock, advancedToggle, advancedStack])
         stack.axis = .vertical
         stack.spacing = 20
+        stack.setCustomSpacing(8, after: advancedToggle)
 
         card.embed(stack, insets: UIEdgeInsets(top: 18, left: 18, bottom: 18, right: 18))
         return card
@@ -701,6 +736,8 @@ final class CompressTabViewController: UIViewController {
         let result = image.compressedDataSize
         resultSizeLabel.text = SizeFormatter.string(result)
 
+        savingsBar.setRatio(original > 0 ? Double(result) / Double(original) : 1)
+
         if let percent = SizeFormatter.savedPercentText(original: original, result: result) {
             let isSmaller = result < original
             originalSizeLabel.text = SizeFormatter.string(original)
@@ -780,6 +817,20 @@ final class CompressTabViewController: UIViewController {
             setComparing(false)
         default:
             break
+        }
+    }
+
+    @objc private func toggleAdvanced() {
+        isAdvancedExpanded.toggle()
+        Haptics.selection()
+
+        UIView.animate(withDuration: 0.25) {
+            self.advancedStack.isHidden = !self.isAdvancedExpanded
+            self.advancedStack.alpha = self.isAdvancedExpanded ? 1 : 0
+            self.advancedToggle.configuration?.image = UIImage(
+                systemName: self.isAdvancedExpanded ? "chevron.up" : "chevron.down"
+            )
+            self.view.layoutIfNeeded()
         }
     }
 
@@ -1133,5 +1184,42 @@ final class PaddedLabel: UILabel {
     override func layoutSubviews() {
         super.layoutSubviews()
         layer.cornerRadius = bounds.height / 2
+    }
+}
+
+// MARK: - SavingsBar
+
+/// 원본 대비 결과 용량을 보여 주는 가는 막대. 채워진 길이가 결과/원본 비율이다.
+final class SavingsBar: UIView {
+
+    private let fill = UIView()
+    private var ratio: Double = 1
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        backgroundColor = .tertiarySystemFill
+        fill.backgroundColor = Theme.brand
+        addSubview(fill)
+        translatesAutoresizingMaskIntoConstraints = false
+        heightAnchor.constraint(equalToConstant: 8).isActive = true
+        isAccessibilityElement = false
+        clipsToBounds = true
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    func setRatio(_ ratio: Double) {
+        self.ratio = min(max(ratio, 0.02), 1)
+        isHidden = ratio >= 1
+        setNeedsLayout()
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        layer.cornerRadius = bounds.height / 2
+        let target = CGRect(x: 0, y: 0, width: bounds.width * CGFloat(ratio), height: bounds.height)
+        UIView.animate(withDuration: 0.3) { self.fill.frame = target }
     }
 }

@@ -99,3 +99,5 @@
 "save_to_files" = "Simpan ke Fail";
 "strip_metadata" = "Buang lokasi & maklumat pengambilan";
 "strip_metadata_footer" = "Apabila dihidupkan, lokasi GPS dan butiran kamera dibuang semasa menyimpan atau berkongsi. Matikan untuk mengekalkannya.";
+"advanced_settings" = "Lanjutan";
+"heic_empty_title" = "Tukar foto HEIC";

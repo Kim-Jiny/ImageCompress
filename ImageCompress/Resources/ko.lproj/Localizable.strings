@@ -103,3 +103,5 @@
 "save_to_files" = "파일에 저장";
 "strip_metadata" = "위치·촬영 정보 제거";
 "strip_metadata_footer" = "켜 두면 저장하거나 공유할 때 GPS 위치와 카메라 정보가 지워져요. 끄면 그대로 유지돼요.";
+"advanced_settings" = "고급 설정";
+"heic_empty_title" = "HEIC 사진을 변환하세요";
