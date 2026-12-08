@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		CA0000B12D000B12000000CA /* CompressionOptions.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA0000B02D000B02000000CA /* CompressionOptions.swift */; };
 		CA0000A12D000A12000000CA /* DesignSystem.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA0000A02D000A02000000CA /* DesignSystem.swift */; };
 		303398F32CE1F60700977E8A /* PhotoLibraryPermissionDataSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = 303398F22CE1F60700977E8A /* PhotoLibraryPermissionDataSource.swift */; };
 		303398F52CE1F63A00977E8A /* PermissionUseCase.swift in Sources */ = {isa = PBXBuildFile; fileRef = 303398F42CE1F63A00977E8A /* PermissionUseCase.swift */; };
@@ -82,6 +83,7 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		CA0000B02D000B02000000CA /* CompressionOptions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CompressionOptions.swift; sourceTree = "<group>"; };
 		CA0000A02D000A02000000CA /* DesignSystem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignSystem.swift; sourceTree = "<group>"; };
 		303398F22CE1F60700977E8A /* PhotoLibraryPermissionDataSource.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoLibraryPermissionDataSource.swift; sourceTree = "<group>"; };
 		303398F42CE1F63A00977E8A /* PermissionUseCase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PermissionUseCase.swift; sourceTree = "<group>"; };
@@ -404,6 +406,7 @@
 				CA0000022D000002000000CA /* ImageQuality.swift */,
 				CA0000042D000004000000CA /* ImageSize.swift */,
 				CA0000062D000006000000CA /* ImageFormat.swift */,
+				CA0000B02D000B02000000CA /* CompressionOptions.swift */,
 			);
 			path = Entities;
 			sourceTree = "<group>";
@@ -831,6 +834,7 @@
 				CA0000032D000003000000CA /* ImageQuality.swift in Sources */,
 				CA0000052D000005000000CA /* ImageSize.swift in Sources */,
 				CA0000072D000007000000CA /* ImageFormat.swift in Sources */,
+				CA0000B12D000B12000000CA /* CompressionOptions.swift in Sources */,
 				CA0000092D000009000000CA /* ImageRepository.swift in Sources */,
 				CA0000112D000011000000CA /* ImageProcessingRepository.swift in Sources */,
 				CA0000132D000013000000CA /* SettingsRepository.swift in Sources */,

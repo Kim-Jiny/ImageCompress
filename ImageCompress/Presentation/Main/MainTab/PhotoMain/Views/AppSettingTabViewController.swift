@@ -147,7 +147,7 @@ final class AppSettingTabViewController: UIViewController, MFMailComposeViewCont
 
     private func makeFormatMenu() -> UIMenu {
         let current = resolvedSettingsRepository.imageFormat
-        let actions = ImageFormat.allCases.map { format in
+        let actions = ImageFormat.supportedOutputFormats.map { format in
             UIAction(
                 title: format.rawValue.uppercased(),
                 state: format == current ? .on : .off
@@ -238,11 +238,15 @@ extension AppSettingTabViewController: UITableViewDataSource {
 
     func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
         switch Section(rawValue: section) {
-        case .output: return 1
+        case .output: return 2
         case .info: return infoRows.count
         case .support: return 1
         case .none: return 0
         }
+    }
+
+    func tableView(_ tableView: UITableView, titleForFooterInSection section: Int) -> String? {
+        Section(rawValue: section) == .output ? NSLocalizedString("strip_metadata_footer", comment: "") : nil
     }
 
     func tableView(_ tableView: UITableView, titleForHeaderInSection section: Int) -> String? {
@@ -263,11 +267,27 @@ extension AppSettingTabViewController: UITableViewDataSource {
         cell.selectionStyle = .none
 
         switch Section(rawValue: indexPath.section) {
-        case .output:
+        case .output where indexPath.row == 0:
             content.text = NSLocalizedString("photo_extension_settings", comment: "")
             content.image = UIImage(systemName: "photo")
             content.imageProperties.tintColor = Theme.brand
             cell.accessoryView = makeFormatMenuButton()
+
+        case .output:
+            content.text = NSLocalizedString("strip_metadata", comment: "")
+            content.image = UIImage(systemName: "location.slash")
+            content.imageProperties.tintColor = Theme.brand
+
+            let toggle = UISwitch()
+            toggle.onTintColor = Theme.brand
+            toggle.isOn = resolvedSettingsRepository.removesMetadata
+            toggle.accessibilityLabel = NSLocalizedString("strip_metadata", comment: "")
+            toggle.addAction(UIAction { [weak self, weak toggle] _ in
+                guard let toggle else { return }
+                Haptics.selection()
+                self?.resolvedSettingsRepository.removesMetadata = toggle.isOn
+            }, for: .valueChanged)
+            cell.accessoryView = toggle
 
         case .info:
             switch infoRows[indexPath.row] {

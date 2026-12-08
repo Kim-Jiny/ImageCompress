@@ -35,12 +35,19 @@ protocol MainViewModelInput {
     func loadLatestVersion(completion: @escaping (String?) -> Void)
     func openImagePicker(_ sender: UIViewController)
     func shareCurrentImage(from sender: UIViewController)
+    /// 선택한 모든 사진을 한 번에 공유한다.
+    func shareAllImages(from sender: UIViewController)
+    /// 선택한 모든 사진을 "파일" 앱으로 내보낸다.
+    func exportToFiles(from sender: UIViewController)
 
     /// 권한 확인 → 전체 저장까지 처리한다. completion은 메인 스레드에서 한 번만 호출된다.
     func save(completion: @escaping (SaveOutcome) -> Void)
 
     func changeQuality(level: Int)
     func changeSize(level: Int)
+    /// 0 끄기 / 1~4 CompressionTarget.options의 목표 용량
+    func changeTargetSize(level: Int)
+    func applyPreset(_ preset: CompressionPreset)
 
     func selectImage(at index: Int)
     func removeImage(at index: Int)
@@ -62,6 +69,7 @@ protocol MainViewModelOutput {
     /// 세그먼트 선택 상태 (새 이미지를 고르면 0으로 초기화된다)
     var qualityLevel: Observable<Int> { get }
     var sizeLevel: Observable<Int> { get }
+    var targetSizeLevel: Observable<Int> { get }
 }
 
 /// MainViewModel 타입: Input과 Output을 모두 결합한 타입
@@ -88,6 +96,7 @@ final class DefaultMainViewModel: NSObject, MainViewModel {
     let isProcessing: Observable<Bool> = Observable(false)
     let qualityLevel: Observable<Int> = Observable(0)
     let sizeLevel: Observable<Int> = Observable(0)
+    let targetSizeLevel: Observable<Int> = Observable(0)
 
     // MARK: - Private State
 
@@ -154,24 +163,23 @@ extension DefaultMainViewModel {
 
     func shareCurrentImage(from sender: UIViewController) {
         guard let image = currentImage.value else { return }
+        presentShareSheet(for: [image], from: sender)
+    }
 
-        // UIImage로 공유하면 시스템이 다시 인코딩해 압축 결과가 사라진다.
-        // 압축된 바이트를 임시 파일로 써서 파일 자체를 공유한다.
-        guard let url = writeTemporaryFile(for: image) else { return }
+    func shareAllImages(from sender: UIViewController) {
+        presentShareSheet(for: images.value, from: sender)
+    }
 
-        let activityViewController = UIActivityViewController(activityItems: [url], applicationActivities: nil)
-        if let popover = activityViewController.popoverPresentationController {
-            popover.sourceView = sender.view
-            popover.sourceRect = CGRect(
-                x: sender.view.bounds.midX,
-                y: sender.view.bounds.midY,
-                width: 0,
-                height: 0
-            )
-            popover.permittedArrowDirections = []
+    func exportToFiles(from sender: UIViewController) {
+        let targets = images.value
+        guard !targets.isEmpty else { return }
+
+        makeTemporaryFiles(for: targets) { urls in
+            guard !urls.isEmpty else { return }
+            // 임시 파일을 복사해 내보낸다. 사용자가 고른 위치에는 원본 파일이 남지 않는다.
+            let picker = UIDocumentPickerViewController(forExporting: urls, asCopy: true)
+            sender.present(picker, animated: true)
         }
-
-        sender.present(activityViewController, animated: true)
     }
 
     func save(completion: @escaping (SaveOutcome) -> Void) {
@@ -211,6 +219,24 @@ extension DefaultMainViewModel {
     func changeSize(level: Int) {
         guard sizeLevel.value != level else { return }
         sizeLevel.value = level
+        reprocessAll()
+    }
+
+    func changeTargetSize(level: Int) {
+        guard targetSizeLevel.value != level else { return }
+        targetSizeLevel.value = level
+        reprocessAll()
+    }
+
+    func applyPreset(_ preset: CompressionPreset) {
+        let changed = qualityLevel.value != preset.qualityLevel
+            || sizeLevel.value != preset.sizeLevel
+            || targetSizeLevel.value != preset.targetLevel
+        guard changed else { return }
+
+        qualityLevel.value = preset.qualityLevel
+        sizeLevel.value = preset.sizeLevel
+        targetSizeLevel.value = preset.targetLevel
         reprocessAll()
     }
 
@@ -277,7 +303,8 @@ private extension DefaultMainViewModel {
         imageCompressUseCase.process(
             targets,
             qualityLevel: qualityLevel.value,
-            sizeLevel: sizeLevel.value
+            sizeLevel: sizeLevel.value,
+            targetBytes: CompressionTarget.bytes(forLevel: targetSizeLevel.value)
         ) { [weak self] updated in
             guard let self else { return }
             // 더 최신 요청이 이미 시작됐다면 이 결과는 버린다.
@@ -292,25 +319,66 @@ private extension DefaultMainViewModel {
         }
     }
 
-    /// 공유용 임시 파일을 만든다. 이전 공유 파일은 정리한다.
-    func writeTemporaryFile(for image: CompressedImage) -> URL? {
-        let fileManager = FileManager.default
-        let directory = fileManager.temporaryDirectory.appendingPathComponent("share", isDirectory: true)
+    /// 공유 시트를 띄운다. 파일 준비(메타데이터 처리)는 백그라운드에서 하고 시트만 메인에서 띄운다.
+    func presentShareSheet(for targets: [CompressedImage], from sender: UIViewController) {
+        guard !targets.isEmpty else { return }
 
-        try? fileManager.removeItem(at: directory)
-        guard (try? fileManager.createDirectory(at: directory, withIntermediateDirectories: true)) != nil else {
-            return nil
+        makeTemporaryFiles(for: targets) { urls in
+            guard !urls.isEmpty else { return }
+
+            // UIImage로 공유하면 시스템이 다시 인코딩해 압축 결과가 사라진다. 파일 자체를 공유한다.
+            let activityViewController = UIActivityViewController(activityItems: urls, applicationActivities: nil)
+            if let popover = activityViewController.popoverPresentationController {
+                popover.sourceView = sender.view
+                popover.sourceRect = CGRect(
+                    x: sender.view.bounds.midX,
+                    y: sender.view.bounds.midY,
+                    width: 0,
+                    height: 0
+                )
+                popover.permittedArrowDirections = []
+            }
+
+            sender.present(activityViewController, animated: true)
         }
+    }
 
-        let base = (image.name as NSString).deletingPathExtension
-        let name = base.isEmpty ? "image" : base
-        let url = directory.appendingPathComponent("\(name).\(image.format.fileExtension)")
+    /// 내보낼 파일들을 임시 폴더에 만든다. 이전에 만든 파일은 정리한다.
+    /// 같은 이름이 여러 장이면 뒤에 번호를 붙여 덮어쓰지 않게 한다.
+    func makeTemporaryFiles(for targets: [CompressedImage], completion: @escaping ([URL]) -> Void) {
+        let saveUseCase = imageSaveUseCase
 
-        do {
-            try image.compressedData.write(to: url, options: .atomic)
-            return url
-        } catch {
-            return nil
+        DispatchQueue.global(qos: .userInitiated).async {
+            let fileManager = FileManager.default
+            let directory = fileManager.temporaryDirectory.appendingPathComponent("share", isDirectory: true)
+
+            try? fileManager.removeItem(at: directory)
+            guard (try? fileManager.createDirectory(at: directory, withIntermediateDirectories: true)) != nil else {
+                DispatchQueue.main.async { completion([]) }
+                return
+            }
+
+            var usedNames: [String: Int] = [:]
+            var urls: [URL] = []
+
+            for image in targets {
+                autoreleasepool {
+                    let base = (image.name as NSString).deletingPathExtension
+                    let stem = base.isEmpty ? "image" : base
+                    let count = usedNames[stem, default: 0]
+                    usedNames[stem] = count + 1
+
+                    let name = count == 0 ? stem : "\(stem)-\(count + 1)"
+                    let url = directory.appendingPathComponent("\(name).\(image.format.fileExtension)")
+
+                    let data = saveUseCase.exportData(for: image)
+                    if (try? data.write(to: url, options: .atomic)) != nil {
+                        urls.append(url)
+                    }
+                }
+            }
+
+            DispatchQueue.main.async { completion(urls) }
         }
     }
 }
@@ -323,6 +391,7 @@ extension DefaultMainViewModel: ImagePickerDelegate {
         // 새로 고른 이미지는 항상 원본 상태에서 시작한다.
         qualityLevel.value = 0
         sizeLevel.value = 0
+        targetSizeLevel.value = 0
         processingToken &+= 1
 
         var newImages: [CompressedImage] = []

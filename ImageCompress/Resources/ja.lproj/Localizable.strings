@@ -82,3 +82,20 @@
 "next_photo" = "次の写真";
 "total_summary_format" = "全%1$d枚: %2$@ → %3$@";
 "app_info" = "アプリ情報";
+
+// Features
+"presets_title" = "プリセット";
+"preset_original" = "オリジナル";
+"preset_email" = "メール用";
+"preset_social" = "SNS用";
+"preset_smallest" = "最小サイズ";
+"target_size_title" = "目標サイズ";
+"target_size_body" = "各写真をこのサイズ以下に圧縮します。画質は自動で調整されます。";
+"target_off" = "オフ";
+"compare_hint" = "長押しで元画像を表示";
+"compare_original" = "オリジナル";
+"share_current" = "この写真を共有";
+"share_all_format" = "%d枚すべて共有";
+"save_to_files" = "ファイルに保存";
+"strip_metadata" = "位置情報・撮影情報を削除";
+"strip_metadata_footer" = "オンにすると、保存や共有時にGPS位置情報とカメラ情報が削除されます。オフにすると保持されます。";

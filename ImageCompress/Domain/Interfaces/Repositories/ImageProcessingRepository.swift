@@ -39,6 +39,19 @@ protocol ImageProcessingRepository {
         format: ImageFormat
     ) -> Result<Data, ImageProcessingError>
 
+    /// 결과가 targetBytes 이하가 되도록 품질을 맞춰 압축한다.
+    /// 품질을 최소까지 낮춰도 크면 해상도를 단계적으로 줄인다. 그래도 못 맞추면 가능한 가장 작은 결과를 돌려준다.
+    func compress(
+        _ imageData: Data,
+        targetBytes: Int,
+        size: ImageSize,
+        format: ImageFormat
+    ) -> Result<Data, ImageProcessingError>
+
+    /// 원본의 EXIF/GPS 등 메타데이터를 처리된 이미지에 입혀 돌려준다.
+    /// 처리된 이미지는 이미 회전이 픽셀에 반영돼 있으므로 방향/크기 정보는 가져오지 않는다.
+    func applyMetadata(from original: Data, to processed: Data) -> Data?
+
     /// 이미지 데이터에서 크기 추출
     func getImageSize(from data: Data) -> ImageSize?
 

@@ -86,3 +86,20 @@
 "next_photo" = "다음 사진";
 "total_summary_format" = "전체 %1$d장: %2$@ → %3$@";
 "app_info" = "앱 정보";
+
+// Features
+"presets_title" = "프리셋";
+"preset_original" = "원본";
+"preset_email" = "메일용";
+"preset_social" = "SNS용";
+"preset_smallest" = "최소 용량";
+"target_size_title" = "목표 용량";
+"target_size_body" = "각 사진을 이 용량 이하로 맞춰 압축합니다. 품질은 자동으로 조절돼요.";
+"target_off" = "끄기";
+"compare_hint" = "길게 눌러 원본 보기";
+"compare_original" = "원본";
+"share_current" = "이 사진 공유";
+"share_all_format" = "%d장 모두 공유";
+"save_to_files" = "파일에 저장";
+"strip_metadata" = "위치·촬영 정보 제거";
+"strip_metadata_footer" = "켜 두면 저장하거나 공유할 때 GPS 위치와 카메라 정보가 지워져요. 끄면 그대로 유지돼요.";

@@ -16,6 +16,7 @@ import CoreGraphics
 private final class StubSettingsRepository: SettingsRepository {
     var imageFormat: ImageFormat
     var defaultQuality: ImageQuality = .original
+    var removesMetadata = true
 
     init(imageFormat: ImageFormat = .jpeg) {
         self.imageFormat = imageFormat
@@ -468,7 +469,12 @@ final class LocalizationTests: XCTestCase {
             "heic_selection_summary_format", "conversion_result_format",
             "conversion_partial_failed_format", "error", "ok", "cancel", "go_setting",
             "photo_permission_title", "photo_permission_body",
-            "error_invalid_image", "error_conversion_failed", "error_unsupported_format", "error_save_failed"
+            "error_invalid_image", "error_conversion_failed", "error_unsupported_format", "error_save_failed",
+            "compress_empty_title", "compress_empty_body", "save", "share", "add_photos", "remove_photo",
+            "previous_photo", "next_photo", "total_summary_format", "app_info",
+            "presets_title", "preset_original", "preset_email", "preset_social", "preset_smallest",
+            "target_size_title", "target_size_body", "target_off", "compare_hint", "compare_original",
+            "share_current", "share_all_format", "save_to_files", "strip_metadata", "strip_metadata_footer"
         ]
         let languages = ["ko", "en", "ja", "de", "fr", "vi", "ms"]
 
@@ -499,5 +505,232 @@ final class LocalizationTests: XCTestCase {
             appBundle.object(forInfoDictionaryKey: "NSPhotoLibraryUsageDescription"),
             "PHPicker만 쓰므로 읽기 권한 문구는 없어야 한다"
         )
+    }
+}
+
+// MARK: - 목표 용량 압축
+
+private final class StubImageRepository: ImageRepository {
+    func saveToPhotoLibrary(_ image: CompressedImage, completion: @escaping (Result<Void, ImageRepositoryError>) -> Void) {
+        completion(.success(()))
+    }
+}
+
+final class TargetSizeCompressionTests: XCTestCase {
+
+    private let sut = DefaultImageProcessingRepository()
+
+    private func original(_ width: Int = 1200, _ height: Int = 900) -> (data: Data, size: ImageSize) {
+        (Fixture.jpeg(width: width, height: height), ImageSize(width: Double(width), height: Double(height)))
+    }
+
+    func testResultFitsUnderTarget() {
+        let (data, size) = original()
+        let target = data.count / 4
+
+        guard case .success(let output) = sut.compress(data, targetBytes: target, size: size, format: .jpeg) else {
+            return XCTFail("압축 실패")
+        }
+        XCTAssertLessThanOrEqual(output.count, target, "목표 용량 이하여야 한다")
+        XCTAssertNotNil(sut.getImageSize(from: output), "결과는 유효한 이미지여야 한다")
+    }
+
+    /// 목표를 맞추는 가장 높은 품질을 찾아야 한다. 목표보다 한참 작게 만들면 화질을 낭비한 것이다.
+    func testResultIsCloseToTargetNotWastefullySmall() {
+        let (data, size) = original()
+        let target = data.count / 3
+
+        guard case .success(let output) = sut.compress(data, targetBytes: target, size: size, format: .jpeg) else {
+            return XCTFail("압축 실패")
+        }
+        XCTAssertGreaterThan(output.count, target / 3, "목표의 1/3보다 작아지면 품질을 너무 깎은 것")
+    }
+
+    func testAlreadySmallEnoughReturnsOriginalBytes() {
+        let (data, size) = original(400, 300)
+
+        guard case .success(let output) = sut.compress(data, targetBytes: data.count + 1000, size: size, format: .jpeg) else {
+            return XCTFail("압축 실패")
+        }
+        XCTAssertEqual(output, data, "이미 목표 이하면 재인코딩하지 않는다")
+    }
+
+    /// 품질을 최저로 낮춰도 못 맞추면 해상도를 줄여서라도 맞춰야 한다.
+    func testShrinksDimensionsWhenQualityAloneIsNotEnough() {
+        let (data, size) = original(1600, 1200)
+        let target = 6_000
+
+        guard case .success(let output) = sut.compress(data, targetBytes: target, size: size, format: .jpeg),
+              let outputSize = sut.getImageSize(from: output) else {
+            return XCTFail("압축 실패")
+        }
+        XCTAssertLessThanOrEqual(output.count, target)
+        XCTAssertLessThan(outputSize.width, size.width, "해상도가 줄어야 한다")
+    }
+
+    func testImpossibleTargetStillReturnsSmallestResult() {
+        let (data, size) = original(400, 300)
+
+        guard case .success(let output) = sut.compress(data, targetBytes: 10, size: size, format: .jpeg) else {
+            return XCTFail("못 맞춰도 실패 대신 가장 작은 결과를 돌려줘야 한다")
+        }
+        XCTAssertLessThan(output.count, data.count)
+    }
+
+    func testPngTargetReducesDimensionsOnly() {
+        let (data, size) = original(800, 600)
+
+        guard case .success(let png) = sut.compress(data, quality: .original, size: size, format: .png),
+              case .success(let output) = sut.compress(png, targetBytes: png.count / 3, size: size, format: .png) else {
+            return XCTFail("압축 실패")
+        }
+        XCTAssertEqual(Fixture.typeIdentifier(of: output), UTType.png.identifier)
+        XCTAssertLessThanOrEqual(output.count, png.count / 3)
+    }
+
+    func testInvalidInputsFail() {
+        XCTAssertThrowsError(try sut.compress(Data([1, 2, 3]), targetBytes: 1000, size: ImageSize(width: 10, height: 10), format: .jpeg).get())
+        let (data, size) = original(100, 100)
+        XCTAssertThrowsError(try sut.compress(data, targetBytes: 0, size: size, format: .jpeg).get(), "0 이하 목표는 거부한다")
+    }
+
+    func testUseCaseAppliesTargetAndReportsActualSize() {
+        let useCase = DefaultImageCompressUseCase(
+            imageProcessingRepository: sut,
+            settingsRepository: StubSettingsRepository()
+        )
+        let image = Fixture.compressedImage(width: 1600, height: 1200)
+
+        guard case .success(let output) = useCase.process(image, qualityLevel: 0, sizeLevel: 0, targetBytes: 6_000) else {
+            return XCTFail("처리 실패")
+        }
+        XCTAssertLessThanOrEqual(output.compressedDataSize, 6_000)
+        XCTAssertLessThan(output.size.width, 1600, "줄어든 해상도가 결과 크기에 반영돼야 한다")
+    }
+
+    func testHEICOutputIsHEICWhenSupported() throws {
+        try XCTSkipUnless(ImageFormat.supportedOutputFormats.contains(.heic), "이 환경은 HEIC 인코딩 미지원")
+        let (data, size) = original(400, 300)
+
+        guard case .success(let output) = sut.compress(data, quality: .normal, size: size, format: .heic) else {
+            return XCTFail("HEIC 압축 실패")
+        }
+        XCTAssertEqual(Fixture.typeIdentifier(of: output), UTType.heic.identifier)
+    }
+}
+
+// MARK: - 메타데이터 내보내기
+
+final class MetadataExportTests: XCTestCase {
+
+    private let processing = DefaultImageProcessingRepository()
+
+    private func makeUseCase(removesMetadata: Bool) -> ImageSaveUseCase {
+        let settings = StubSettingsRepository()
+        settings.removesMetadata = removesMetadata
+        return DefaultImageSaveUseCase(
+            imageRepository: StubImageRepository(),
+            imageProcessingRepository: processing,
+            settingsRepository: settings
+        )
+    }
+
+    private func compressedSample() -> CompressedImage {
+        var image = Fixture.compressedImage(width: 600, height: 400)
+        if case .success(let data) = processing.compress(
+            image.originalData, quality: .normal,
+            size: ImageSize(width: 300, height: 200), format: .jpeg
+        ) {
+            image.compressedData = data
+        }
+        return image
+    }
+
+    func testApplyMetadataBringsGpsBack() {
+        let image = compressedSample()
+        XCTAssertNil(Fixture.properties(of: image.compressedData)[kCGImagePropertyGPSDictionary], "전제: 압축 결과엔 GPS가 없다")
+
+        guard let restored = processing.applyMetadata(from: image.originalData, to: image.compressedData) else {
+            return XCTFail("메타데이터 적용 실패")
+        }
+        let properties = Fixture.properties(of: restored)
+        XCTAssertNotNil(properties[kCGImagePropertyGPSDictionary], "원본 GPS가 복원돼야 한다")
+        XCTAssertEqual(properties[kCGImagePropertyPixelWidth] as? Int, 300, "픽셀 크기는 처리 결과 그대로여야 한다")
+    }
+
+    func testApplyMetadataDoesNotDoubleRotate() {
+        let image = compressedSample()
+        guard let restored = processing.applyMetadata(from: image.originalData, to: image.compressedData) else {
+            return XCTFail("메타데이터 적용 실패")
+        }
+        let orientation = Fixture.properties(of: restored)[kCGImagePropertyOrientation] as? Int ?? 1
+        XCTAssertEqual(orientation, 1)
+    }
+
+    func testExportStripsGpsWhenSettingIsOn() {
+        let image = Fixture.compressedImage()   // 원본 그대로(패스스루) + GPS 포함
+        let data = makeUseCase(removesMetadata: true).exportData(for: image)
+        XCTAssertNil(Fixture.properties(of: data)[kCGImagePropertyGPSDictionary])
+    }
+
+    func testExportKeepsGpsWhenSettingIsOff() {
+        let image = compressedSample()
+        let data = makeUseCase(removesMetadata: false).exportData(for: image)
+        XCTAssertNotNil(Fixture.properties(of: data)[kCGImagePropertyGPSDictionary])
+    }
+
+    func testExportOfUntouchedOriginalIsUnchangedWhenKeeping() {
+        let image = Fixture.compressedImage()
+        let data = makeUseCase(removesMetadata: false).exportData(for: image)
+        XCTAssertEqual(data, image.originalData)
+    }
+}
+
+// MARK: - 프리셋 / 옵션
+
+final class CompressionOptionsTests: XCTestCase {
+
+    func testTargetOptionsMapping() {
+        XCTAssertNil(CompressionTarget.bytes(forLevel: 0))
+        XCTAssertEqual(CompressionTarget.bytes(forLevel: 2), 1_000_000)
+        XCTAssertNil(CompressionTarget.bytes(forLevel: 99), "범위 밖은 목표 없음으로 취급")
+        XCTAssertEqual(CompressionTarget.shortTitle(forLevel: 1), "500 KB")
+        XCTAssertEqual(CompressionTarget.shortTitle(forLevel: 4), "5 MB")
+    }
+
+    func testEveryPresetIsMatchedByItsOwnValues() {
+        for preset in CompressionPreset.allCases {
+            XCTAssertEqual(
+                CompressionPreset.matching(quality: preset.qualityLevel, size: preset.sizeLevel, target: preset.targetLevel),
+                preset
+            )
+        }
+        XCTAssertNil(CompressionPreset.matching(quality: 2, size: 1, target: 3))
+    }
+
+    func testPresetLevelsStayInsideValidRanges() {
+        for preset in CompressionPreset.allCases {
+            XCTAssertTrue((0...3).contains(preset.qualityLevel))
+            XCTAssertTrue((0...3).contains(preset.sizeLevel))
+            XCTAssertTrue(CompressionTarget.options.indices.contains(preset.targetLevel))
+        }
+    }
+
+    func testSettingsDefaultsToStrippingMetadata() {
+        let defaults = UserDefaults(suiteName: "test-\(UUID().uuidString)")!
+        let repository = DefaultSettingsRepository(userDefaults: defaults)
+        XCTAssertTrue(repository.removesMetadata, "기본값은 개인정보 보호를 위해 제거")
+        repository.removesMetadata = false
+        XCTAssertFalse(repository.removesMetadata)
+    }
+
+    func testStoredUnsupportedFormatFallsBackToJpeg() {
+        XCTAssertEqual(ImageFormat.from(storedValue: "bogus"), .jpeg)
+        XCTAssertEqual(ImageFormat.from(storedValue: nil), .jpeg)
+        XCTAssertEqual(ImageFormat.from(storedValue: "png"), .png)
+    }
+
+    func testConversionTargetsExcludeHEIC() {
+        XCTAssertEqual(ImageFormat.conversionTargets, [.jpeg, .png])
     }
 }

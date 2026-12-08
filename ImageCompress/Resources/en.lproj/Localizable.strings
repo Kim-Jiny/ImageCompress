@@ -87,3 +87,20 @@
 "next_photo" = "Next photo";
 "total_summary_format" = "All %1$d photos: %2$@ → %3$@";
 "app_info" = "App Info";
+
+// Features
+"presets_title" = "Presets";
+"preset_original" = "Original";
+"preset_email" = "Email";
+"preset_social" = "Social";
+"preset_smallest" = "Smallest";
+"target_size_title" = "Target Size";
+"target_size_body" = "Compress each photo to fit under this size. Quality is adjusted automatically.";
+"target_off" = "Off";
+"compare_hint" = "Hold to compare";
+"compare_original" = "Original";
+"share_current" = "Share this photo";
+"share_all_format" = "Share all %d photos";
+"save_to_files" = "Save to Files";
+"strip_metadata" = "Remove location & shooting info";
+"strip_metadata_footer" = "When on, GPS location and camera details are removed when you save or share. Turn off to keep them.";

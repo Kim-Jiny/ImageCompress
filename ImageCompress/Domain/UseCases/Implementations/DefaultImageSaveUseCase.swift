@@ -14,20 +14,36 @@ final class DefaultImageSaveUseCase: ImageSaveUseCase {
     // MARK: - Dependencies
     private let imageRepository: ImageRepository
     private let imageProcessingRepository: ImageProcessingRepository
+    private let settingsRepository: SettingsRepository
 
     // MARK: - Init
     init(
         imageRepository: ImageRepository,
-        imageProcessingRepository: ImageProcessingRepository
+        imageProcessingRepository: ImageProcessingRepository,
+        settingsRepository: SettingsRepository
     ) {
         self.imageRepository = imageRepository
         self.imageProcessingRepository = imageProcessingRepository
+        self.settingsRepository = settingsRepository
     }
 
     // MARK: - ImageSaveUseCase
 
     func save(_ image: CompressedImage, completion: @escaping (Result<Void, ImageRepositoryError>) -> Void) {
-        imageRepository.saveToPhotoLibrary(stripped(image), completion: completion)
+        var exported = image
+        exported.compressedData = exportData(for: image)
+        imageRepository.saveToPhotoLibrary(exported, completion: completion)
+    }
+
+    func exportData(for image: CompressedImage) -> Data {
+        if settingsRepository.removesMetadata {
+            return stripped(image).compressedData
+        }
+
+        // 원본 그대로인 경우는 메타데이터도 이미 그대로다.
+        guard image.compressedData != image.originalData else { return image.compressedData }
+        return imageProcessingRepository.applyMetadata(from: image.originalData, to: image.compressedData)
+            ?? image.compressedData
     }
 
     /// 앨범 쓰기는 동시에 여러 건을 밀어넣어도 이득이 없고 실패율만 올라간다.

@@ -17,10 +17,12 @@ protocol ImageCompressUseCase {
     /// - Parameters:
     ///   - qualityLevel: 0 원본 / 1 보통 / 2 낮음 / 3 최소
     ///   - sizeLevel: 0 원본 / 1 75% / 2 50% / 3 25%
+    ///   - targetBytes: 지정하면 결과가 이 용량 이하가 되도록 맞춘다. (이때 qualityLevel은 무시)
     func process(
         _ image: CompressedImage,
         qualityLevel: Int,
-        sizeLevel: Int
+        sizeLevel: Int,
+        targetBytes: Int?
     ) -> Result<CompressedImage, ImageProcessingError>
 
     /// 여러 장을 백그라운드에서 순차 재압축한다.
@@ -30,6 +32,28 @@ protocol ImageCompressUseCase {
         _ images: [CompressedImage],
         qualityLevel: Int,
         sizeLevel: Int,
+        targetBytes: Int?,
         completion: @escaping ([CompressedImage]) -> Void
     )
+}
+
+extension ImageCompressUseCase {
+
+    /// 목표 용량 없이 처리한다.
+    func process(
+        _ image: CompressedImage,
+        qualityLevel: Int,
+        sizeLevel: Int
+    ) -> Result<CompressedImage, ImageProcessingError> {
+        process(image, qualityLevel: qualityLevel, sizeLevel: sizeLevel, targetBytes: nil)
+    }
+
+    func process(
+        _ images: [CompressedImage],
+        qualityLevel: Int,
+        sizeLevel: Int,
+        completion: @escaping ([CompressedImage]) -> Void
+    ) {
+        process(images, qualityLevel: qualityLevel, sizeLevel: sizeLevel, targetBytes: nil, completion: completion)
+    }
 }

@@ -15,4 +15,7 @@ protocol SettingsRepository {
 
     /// 기본 압축 품질
     var defaultQuality: ImageQuality { get set }
+
+    /// 저장/공유할 때 위치·촬영 정보(EXIF/GPS 등)를 제거할지 여부. 기본값은 true.
+    var removesMetadata: Bool { get set }
 }

@@ -111,7 +111,7 @@ final class HEICConversionViewController: UIViewController {
     private lazy var settingsView: CardView = CardView()
 
     private lazy var formatSegment: UISegmentedControl = {
-        let segment = UISegmentedControl(items: ImageFormat.allCases.map { $0.rawValue.uppercased() })
+        let segment = UISegmentedControl(items: ImageFormat.conversionTargets.map { $0.rawValue.uppercased() })
         segment.selectedSegmentIndex = 0
         Self.style(segment)
         segment.addTarget(self, action: #selector(formatChanged), for: .valueChanged)
@@ -334,7 +334,7 @@ final class HEICConversionViewController: UIViewController {
     }
 
     @objc private func formatChanged() {
-        let formats = ImageFormat.allCases
+        let formats = ImageFormat.conversionTargets
         guard formats.indices.contains(formatSegment.selectedSegmentIndex) else { return }
         viewModel.setOutputFormat(formats[formatSegment.selectedSegmentIndex])
     }

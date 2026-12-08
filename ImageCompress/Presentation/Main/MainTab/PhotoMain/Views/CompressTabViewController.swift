@@ -22,6 +22,8 @@ final class CompressTabViewController: UIViewController {
     private var isSaving = false
     private var shownImageIDs: [UUID] = []
     private var shownPreviewKey: String?
+    private var isComparing = false
+    private var shownShareCount = -1
 
     // MARK: - Header
 
@@ -119,6 +121,17 @@ final class CompressTabViewController: UIViewController {
         return label
     }()
 
+    /// 압축 결과와 원본을 비교할 수 있다는 안내. 길게 누르는 동안에는 "원본"으로 바뀐다.
+    private lazy var compareBadge: PaddedLabel = {
+        let label = PaddedLabel(horizontal: 12, vertical: 5)
+        label.font = Theme.font(.caption1, weight: .semibold)
+        label.textColor = .white
+        label.backgroundColor = UIColor.black.withAlphaComponent(0.45)
+        label.translatesAutoresizingMaskIntoConstraints = false
+        label.isAccessibilityElement = false
+        return label
+    }()
+
     private lazy var removeButton: UIButton = {
         let button = Theme.overlayIconButton(
             symbol: "trash",
@@ -167,7 +180,7 @@ final class CompressTabViewController: UIViewController {
         let card = CardView()
         card.clipsToBounds = true
 
-        [previewImageView, processingOverlay, countBadge, removeButton, prevButton, nextButton].forEach {
+        [previewImageView, processingOverlay, countBadge, compareBadge, removeButton, prevButton, nextButton].forEach {
             card.addSubview($0)
         }
 
@@ -191,6 +204,9 @@ final class CompressTabViewController: UIViewController {
             countBadge.centerYAnchor.constraint(equalTo: removeButton.centerYAnchor),
             countBadge.trailingAnchor.constraint(equalTo: card.trailingAnchor, constant: -12),
 
+            compareBadge.leadingAnchor.constraint(equalTo: card.leadingAnchor, constant: 12),
+            compareBadge.bottomAnchor.constraint(equalTo: card.bottomAnchor, constant: -12),
+
             prevButton.leadingAnchor.constraint(equalTo: card.leadingAnchor, constant: 10),
             prevButton.centerYAnchor.constraint(equalTo: card.centerYAnchor),
             prevButton.widthAnchor.constraint(greaterThanOrEqualToConstant: 44),
@@ -201,6 +217,10 @@ final class CompressTabViewController: UIViewController {
             nextButton.widthAnchor.constraint(greaterThanOrEqualToConstant: 44),
             nextButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 44)
         ])
+
+        let press = UILongPressGestureRecognizer(target: self, action: #selector(handleCompare(_:)))
+        press.minimumPressDuration = 0.2
+        card.addGestureRecognizer(press)
 
         for direction in [UISwipeGestureRecognizer.Direction.left, .right] {
             let swipe = UISwipeGestureRecognizer(target: self, action: #selector(handleSwipe(_:)))
@@ -306,21 +326,70 @@ final class CompressTabViewController: UIViewController {
         action: #selector(sizeChanged)
     )
 
+    private lazy var targetSegment: UISegmentedControl = {
+        var titles = [NSLocalizedString("target_off", comment: "")]
+        titles += (1..<CompressionTarget.options.count).compactMap { CompressionTarget.shortTitle(forLevel: $0) }
+        return makeSegmentedControl(titles: titles, action: #selector(targetChanged))
+    }()
+
+    private lazy var presetButtons: [(preset: CompressionPreset, button: UIButton)] = {
+        CompressionPreset.allCases.map { preset in
+            let button = UIButton(configuration: Self.presetConfiguration(title: Self.title(for: preset), selected: false))
+            button.addAction(UIAction { [weak self] _ in
+                Haptics.selection()
+                self?.viewModel?.applyPreset(preset)
+            }, for: .touchUpInside)
+            button.translatesAutoresizingMaskIntoConstraints = false
+            return (preset, button)
+        }
+    }()
+
+    private lazy var qualityBlock = makeSettingBlock(
+        title: NSLocalizedString("image_weight", comment: ""),
+        body: NSLocalizedString("image_weight_body", comment: ""),
+        control: qualitySegment
+    )
+
     private lazy var settingsCard: CardView = {
         let card = CardView()
 
-        let qualityBlock = makeSettingBlock(
-            title: NSLocalizedString("image_weight", comment: ""),
-            body: NSLocalizedString("image_weight_body", comment: ""),
-            control: qualitySegment
-        )
+        let presetTitle = Theme.label(.subheadline, weight: .semibold)
+        presetTitle.text = NSLocalizedString("presets_title", comment: "")
+
+        let chips = UIStackView(arrangedSubviews: presetButtons.map(\.button))
+        chips.axis = .horizontal
+        chips.spacing = 8
+        chips.translatesAutoresizingMaskIntoConstraints = false
+
+        let chipScroll = UIScrollView()
+        chipScroll.showsHorizontalScrollIndicator = false
+        chipScroll.translatesAutoresizingMaskIntoConstraints = false
+        chipScroll.addSubview(chips)
+        NSLayoutConstraint.activate([
+            chips.topAnchor.constraint(equalTo: chipScroll.contentLayoutGuide.topAnchor),
+            chips.bottomAnchor.constraint(equalTo: chipScroll.contentLayoutGuide.bottomAnchor),
+            chips.leadingAnchor.constraint(equalTo: chipScroll.contentLayoutGuide.leadingAnchor),
+            chips.trailingAnchor.constraint(equalTo: chipScroll.contentLayoutGuide.trailingAnchor),
+            chips.heightAnchor.constraint(equalTo: chipScroll.frameLayoutGuide.heightAnchor),
+            chipScroll.heightAnchor.constraint(equalToConstant: 40)
+        ])
+
+        let presetBlock = UIStackView(arrangedSubviews: [presetTitle, chipScroll])
+        presetBlock.axis = .vertical
+        presetBlock.spacing = 10
+
         let sizeBlock = makeSettingBlock(
             title: NSLocalizedString("image_size", comment: ""),
             body: NSLocalizedString("image_size_body", comment: ""),
             control: sizeSegment
         )
+        let targetBlock = makeSettingBlock(
+            title: NSLocalizedString("target_size_title", comment: ""),
+            body: NSLocalizedString("target_size_body", comment: ""),
+            control: targetSegment
+        )
 
-        let stack = UIStackView(arrangedSubviews: [qualityBlock, sizeBlock])
+        let stack = UIStackView(arrangedSubviews: [presetBlock, qualityBlock, sizeBlock, targetBlock])
         stack.axis = .vertical
         stack.spacing = 20
 
@@ -354,7 +423,7 @@ final class CompressTabViewController: UIViewController {
     private lazy var shareButton: UIButton = {
         let button = Theme.secondaryButton(symbol: "square.and.arrow.up")
         button.accessibilityLabel = NSLocalizedString("share", comment: "")
-        button.addTarget(self, action: #selector(shareTapped), for: .touchUpInside)
+        button.showsMenuAsPrimaryAction = true
         button.widthAnchor.constraint(equalToConstant: Theme.controlHeight).isActive = true
         return button
     }()
@@ -486,9 +555,15 @@ final class CompressTabViewController: UIViewController {
         viewModel.isProcessing.observe(on: self) { [weak self] _ in self?.refresh() }
         viewModel.qualityLevel.observe(on: self) { [weak self] level in
             self?.qualitySegment.selectedSegmentIndex = level
+            self?.refresh()
         }
         viewModel.sizeLevel.observe(on: self) { [weak self] level in
             self?.sizeSegment.selectedSegmentIndex = level
+            self?.refresh()
+        }
+        viewModel.targetSizeLevel.observe(on: self) { [weak self] level in
+            self?.targetSegment.selectedSegmentIndex = level
+            self?.refresh()
         }
     }
 
@@ -530,6 +605,15 @@ final class CompressTabViewController: UIViewController {
         // 처리 중에는 입력을 막아 중복 요청과 어긋난 상태를 방지한다.
         qualitySegment.isEnabled = !isProcessing
         sizeSegment.isEnabled = !isProcessing
+        targetSegment.isEnabled = !isProcessing
+
+        // 목표 용량을 켜면 품질은 자동으로 맞춰지므로 직접 고를 수 없다.
+        let targetOn = viewModel.targetSizeLevel.value != 0
+        qualityBlock.alpha = targetOn ? 0.4 : 1
+        qualityBlock.isUserInteractionEnabled = !targetOn
+
+        updatePresetSelection(isProcessing: isProcessing)
+        updateShareMenu(count: images.count)
         shareButton.isEnabled = hasImages && !isProcessing
         saveButton.isEnabled = hasImages && !isProcessing && !isSaving
 
@@ -577,6 +661,15 @@ final class CompressTabViewController: UIViewController {
 
     private func renderPreview(for image: CompressedImage) {
         previewImageView.accessibilityLabel = image.name
+
+        // 압축 결과가 원본과 다를 때만 비교 안내를 보여 준다.
+        let differs = image.compressedDataSize != image.originalDataSize
+        compareBadge.isHidden = !differs
+        if !isComparing {
+            compareBadge.text = NSLocalizedString("compare_hint", comment: "")
+        }
+        // 원본을 보여 주는 동안에는 미리보기를 덮어쓰지 않는다.
+        guard !isComparing else { return }
 
         let key = "preview-\(image.id.uuidString)-\(image.compressedData.count)"
         guard key != shownPreviewKey else { return }
@@ -679,8 +772,19 @@ final class CompressTabViewController: UIViewController {
         }
     }
 
-    @objc private func shareTapped() {
-        viewModel?.shareCurrentImage(from: self)
+    @objc private func handleCompare(_ gesture: UILongPressGestureRecognizer) {
+        switch gesture.state {
+        case .began:
+            setComparing(true)
+        case .ended, .cancelled, .failed:
+            setComparing(false)
+        default:
+            break
+        }
+    }
+
+    @objc private func targetChanged() {
+        viewModel?.changeTargetSize(level: targetSegment.selectedSegmentIndex)
     }
 
     @objc private func saveTapped() {
@@ -707,6 +811,109 @@ final class CompressTabViewController: UIViewController {
 
     @objc private func sizeChanged() {
         viewModel?.changeSize(level: sizeSegment.selectedSegmentIndex)
+    }
+
+    /// 누르고 있는 동안 원본을 보여 주고, 떼면 압축 결과로 돌아간다.
+    private func setComparing(_ comparing: Bool) {
+        guard let viewModel else { return }
+
+        if comparing {
+            guard let image = viewModel.currentImage.value,
+                  image.compressedDataSize != image.originalDataSize, !isComparing else { return }
+            isComparing = true
+            Haptics.selection()
+            compareBadge.text = NSLocalizedString("compare_original", comment: "")
+
+            let key = "preview-original-\(image.id.uuidString)"
+            ThumbnailLoader.shared.thumbnail(
+                for: image.originalData, key: key, pointSize: UIScreen.main.bounds.width
+            ) { [weak self] original in
+                guard let self, self.isComparing else { return }
+                self.previewImageView.image = original
+            }
+        } else {
+            guard isComparing else { return }
+            isComparing = false
+            // 압축 결과 미리보기를 다시 불러온다. (캐시에 있어 즉시 돌아온다)
+            shownPreviewKey = nil
+            refresh(animated: false)
+        }
+    }
+
+    private func updatePresetSelection(isProcessing: Bool) {
+        guard let viewModel else { return }
+        let active = CompressionPreset.matching(
+            quality: viewModel.qualityLevel.value,
+            size: viewModel.sizeLevel.value,
+            target: viewModel.targetSizeLevel.value
+        )
+        for entry in presetButtons {
+            entry.button.configuration = Self.presetConfiguration(
+                title: Self.title(for: entry.preset),
+                selected: entry.preset == active
+            )
+            entry.button.isEnabled = !isProcessing
+        }
+    }
+
+    /// 공유 메뉴. 여러 장이면 "전체 공유"가 추가된다.
+    private func updateShareMenu(count: Int) {
+        guard count != shownShareCount else { return }
+        shownShareCount = count
+
+        var actions: [UIAction] = []
+
+        actions.append(UIAction(
+            title: NSLocalizedString(count > 1 ? "share_current" : "share", comment: ""),
+            image: UIImage(systemName: "square.and.arrow.up")
+        ) { [weak self] _ in
+            guard let self else { return }
+            self.viewModel?.shareCurrentImage(from: self)
+        })
+
+        if count > 1 {
+            actions.append(UIAction(
+                title: String(format: NSLocalizedString("share_all_format", comment: ""), count),
+                image: UIImage(systemName: "square.and.arrow.up.on.square")
+            ) { [weak self] _ in
+                guard let self else { return }
+                self.viewModel?.shareAllImages(from: self)
+            })
+        }
+
+        actions.append(UIAction(
+            title: NSLocalizedString("save_to_files", comment: ""),
+            image: UIImage(systemName: "folder")
+        ) { [weak self] _ in
+            guard let self else { return }
+            self.viewModel?.exportToFiles(from: self)
+        })
+
+        shareButton.menu = UIMenu(children: actions)
+    }
+
+    private static func title(for preset: CompressionPreset) -> String {
+        switch preset {
+        case .original: return NSLocalizedString("preset_original", comment: "")
+        case .email: return NSLocalizedString("preset_email", comment: "")
+        case .social: return NSLocalizedString("preset_social", comment: "")
+        case .smallest: return NSLocalizedString("preset_smallest", comment: "")
+        }
+    }
+
+    private static func presetConfiguration(title: String, selected: Bool) -> UIButton.Configuration {
+        var config = UIButton.Configuration.filled()
+        config.title = title
+        config.cornerStyle = .capsule
+        config.baseBackgroundColor = selected ? Theme.brand : Theme.brandSoft
+        config.baseForegroundColor = selected ? Theme.onBrand : Theme.brand
+        config.contentInsets = NSDirectionalEdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16)
+        config.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attributes in
+            var attributes = attributes
+            attributes.font = Theme.font(.subheadline, weight: .semibold)
+            return attributes
+        }
+        return config
     }
 
     private func setSaving(_ saving: Bool) {

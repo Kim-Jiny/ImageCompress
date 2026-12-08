@@ -70,7 +70,8 @@ final class MainSceneDIContainer {
     private func makeImageSaveUseCase() -> ImageSaveUseCase {
         DefaultImageSaveUseCase(
             imageRepository: makeImageRepository(),
-            imageProcessingRepository: makeImageProcessingRepository()
+            imageProcessingRepository: makeImageProcessingRepository(),
+            settingsRepository: makeSettingsRepository()
         )
     }
 

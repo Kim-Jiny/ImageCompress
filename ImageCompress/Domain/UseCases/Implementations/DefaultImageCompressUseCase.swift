@@ -32,7 +32,8 @@ final class DefaultImageCompressUseCase: ImageCompressUseCase {
     func process(
         _ image: CompressedImage,
         qualityLevel: Int,
-        sizeLevel: Int
+        sizeLevel: Int,
+        targetBytes: Int?
     ) -> Result<CompressedImage, ImageProcessingError> {
 
         let quality = ImageQuality.from(level: qualityLevel)
@@ -44,19 +45,32 @@ final class DefaultImageCompressUseCase: ImageCompressUseCase {
 
         let targetSize = originalSize.scaled(by: ImageSize.scaleFactor(for: sizeLevel))
 
-        let result = imageProcessingRepository.compress(
-            image.originalData,
-            quality: quality,
-            size: targetSize,
-            format: format
-        )
+        let result: Result<Data, ImageProcessingError>
+        if let targetBytes {
+            result = imageProcessingRepository.compress(
+                image.originalData,
+                targetBytes: targetBytes,
+                size: targetSize,
+                format: format
+            )
+        } else {
+            result = imageProcessingRepository.compress(
+                image.originalData,
+                quality: quality,
+                size: targetSize,
+                format: format
+            )
+        }
 
         switch result {
         case .success(let data):
             var updated = image
             updated.compressedData = data
             updated.quality = quality
-            updated.size = targetSize
+            // 목표 용량 모드는 해상도를 줄였을 수 있어 결과물에서 실제 크기를 다시 읽는다.
+            updated.size = targetBytes != nil
+                ? (imageProcessingRepository.getImageSize(from: data) ?? targetSize)
+                : targetSize
             updated.format = format
             return .success(updated)
 
@@ -69,6 +83,7 @@ final class DefaultImageCompressUseCase: ImageCompressUseCase {
         _ images: [CompressedImage],
         qualityLevel: Int,
         sizeLevel: Int,
+        targetBytes: Int?,
         completion: @escaping ([CompressedImage]) -> Void
     ) {
         guard !images.isEmpty else {
@@ -85,7 +100,7 @@ final class DefaultImageCompressUseCase: ImageCompressUseCase {
             for image in images {
                 // 장마다 풀에서 비우지 않으면 디코딩 버퍼가 루프가 끝날 때까지 쌓인다.
                 autoreleasepool {
-                    switch self.process(image, qualityLevel: qualityLevel, sizeLevel: sizeLevel) {
+                    switch self.process(image, qualityLevel: qualityLevel, sizeLevel: sizeLevel, targetBytes: targetBytes) {
                     case .success(let updated):
                         output.append(updated)
                     case .failure:

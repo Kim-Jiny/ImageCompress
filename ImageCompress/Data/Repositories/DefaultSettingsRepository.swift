@@ -15,6 +15,7 @@ final class DefaultSettingsRepository: SettingsRepository {
     private enum Keys {
         static let imageFormat = "imageExtensionType"
         static let defaultQuality = "defaultQuality"
+        static let removesMetadata = "removesMetadata"
     }
 
     // MARK: - Dependencies
@@ -34,6 +35,11 @@ final class DefaultSettingsRepository: SettingsRepository {
         set {
             userDefaults.set(newValue.rawValue, forKey: Keys.imageFormat)
         }
+    }
+
+    var removesMetadata: Bool {
+        get { userDefaults.object(forKey: Keys.removesMetadata) as? Bool ?? true }
+        set { userDefaults.set(newValue, forKey: Keys.removesMetadata) }
     }
 
     var defaultQuality: ImageQuality {

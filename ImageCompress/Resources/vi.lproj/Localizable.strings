@@ -82,3 +82,20 @@
 "next_photo" = "Ảnh sau";
 "total_summary_format" = "Tất cả %1$d ảnh: %2$@ → %3$@";
 "app_info" = "Thông tin ứng dụng";
+
+// Features
+"presets_title" = "Cài đặt sẵn";
+"preset_original" = "Gốc";
+"preset_email" = "Email";
+"preset_social" = "Mạng xã hội";
+"preset_smallest" = "Nhỏ nhất";
+"target_size_title" = "Dung lượng mục tiêu";
+"target_size_body" = "Nén mỗi ảnh xuống dưới dung lượng này. Chất lượng được tự động điều chỉnh.";
+"target_off" = "Tắt";
+"compare_hint" = "Nhấn giữ để so sánh";
+"compare_original" = "Gốc";
+"share_current" = "Chia sẻ ảnh này";
+"share_all_format" = "Chia sẻ cả %d ảnh";
+"save_to_files" = "Lưu vào Tệp";
+"strip_metadata" = "Xóa vị trí & thông tin chụp";
+"strip_metadata_footer" = "Khi bật, vị trí GPS và thông tin máy ảnh sẽ bị xóa khi lưu hoặc chia sẻ. Tắt để giữ lại.";

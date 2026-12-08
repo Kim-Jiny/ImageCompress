@@ -82,3 +82,20 @@
 "next_photo" = "Photo suivante";
 "total_summary_format" = "Les %1$d photos : %2$@ → %3$@";
 "app_info" = "Infos de l’app";
+
+// Features
+"presets_title" = "Préréglages";
+"preset_original" = "Original";
+"preset_email" = "E-mail";
+"preset_social" = "Réseaux";
+"preset_smallest" = "Plus petit";
+"target_size_title" = "Taille cible";
+"target_size_body" = "Compresse chaque photo pour qu’elle tienne sous cette taille. La qualité s’ajuste automatiquement.";
+"target_off" = "Désactivé";
+"compare_hint" = "Maintenir pour comparer";
+"compare_original" = "Original";
+"share_current" = "Partager cette photo";
+"share_all_format" = "Partager les %d photos";
+"save_to_files" = "Enregistrer dans Fichiers";
+"strip_metadata" = "Supprimer position et infos de prise de vue";
+"strip_metadata_footer" = "Activé, la position GPS et les infos de l’appareil sont supprimées à l’enregistrement ou au partage. Désactivez pour les conserver.";

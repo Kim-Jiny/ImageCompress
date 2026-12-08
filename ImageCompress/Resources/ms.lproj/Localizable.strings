@@ -82,3 +82,20 @@
 "next_photo" = "Foto seterusnya";
 "total_summary_format" = "Semua %1$d foto: %2$@ → %3$@";
 "app_info" = "Maklumat Apl";
+
+// Features
+"presets_title" = "Pratetap";
+"preset_original" = "Asal";
+"preset_email" = "E-mel";
+"preset_social" = "Sosial";
+"preset_smallest" = "Terkecil";
+"target_size_title" = "Saiz Sasaran";
+"target_size_body" = "Mampatkan setiap foto supaya muat di bawah saiz ini. Kualiti dilaraskan secara automatik.";
+"target_off" = "Mati";
+"compare_hint" = "Tekan lama untuk bandingkan";
+"compare_original" = "Asal";
+"share_current" = "Kongsi foto ini";
+"share_all_format" = "Kongsi semua %d foto";
+"save_to_files" = "Simpan ke Fail";
+"strip_metadata" = "Buang lokasi & maklumat pengambilan";
+"strip_metadata_footer" = "Apabila dihidupkan, lokasi GPS dan butiran kamera dibuang semasa menyimpan atau berkongsi. Matikan untuk mengekalkannya.";
