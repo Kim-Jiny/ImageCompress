@@ -50,14 +50,14 @@
 "update_new_version" = "最新バージョンに更新";
 
 "error" = "エラー";
-"heic_convert" = "HEIC変換";
+"heic_convert" = "形式変換";
 "heic_conversion_title" = "HEIC → JPEG 変換";
-"heic_conversion_desc" = "複数のHEIC画像をJPEGまたはPNGに一括変換します。";
+"heic_conversion_desc" = "JPEG・PNG・HEIC間で写真の形式を一括変換します。";
 "select_images" = "画像を選択";
 "output_format" = "出力フォーマット";
 "image_quality" = "画質";
 "high" = "高画質";
-"convert" = "変換する";
+"convert" = "変換して保存";
 "save_all" = "すべて保存";
 "save_complete" = "保存完了";
 "images_saved_format" = "%d件の画像を保存しました。";
@@ -100,4 +100,4 @@
 "strip_metadata" = "位置情報・撮影情報を削除";
 "strip_metadata_footer" = "オンにすると、保存や共有時にGPS位置情報とカメラ情報が削除されます。オフにすると保持されます。";
 "advanced_settings" = "詳細設定";
-"heic_empty_title" = "HEIC写真を変換しましょう";
+"heic_empty_title" = "写真の形式を変換しましょう";

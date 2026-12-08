@@ -50,14 +50,14 @@
 "update_new_version" = "Cập nhật lên phiên bản mới nhất";
 
 "error" = "Lỗi";
-"heic_convert" = "Chuyển đổi HEIC";
+"heic_convert" = "Chuyển định dạng";
 "heic_conversion_title" = "Chuyển đổi HEIC → JPEG";
-"heic_conversion_desc" = "Chuyển đổi hàng loạt nhiều ảnh HEIC sang JPEG hoặc PNG.";
+"heic_conversion_desc" = "Chuyển đổi hàng loạt ảnh giữa JPEG, PNG và HEIC.";
 "select_images" = "Chọn ảnh";
 "output_format" = "Định dạng đầu ra";
 "image_quality" = "Chất lượng ảnh";
 "high" = "Cao";
-"convert" = "Chuyển đổi";
+"convert" = "Chuyển đổi & lưu";
 "save_all" = "Lưu tất cả";
 "save_complete" = "Đã lưu xong";
 "images_saved_format" = "Đã lưu %d ảnh.";
@@ -100,4 +100,4 @@
 "strip_metadata" = "Xóa vị trí & thông tin chụp";
 "strip_metadata_footer" = "Khi bật, vị trí GPS và thông tin máy ảnh sẽ bị xóa khi lưu hoặc chia sẻ. Tắt để giữ lại.";
 "advanced_settings" = "Nâng cao";
-"heic_empty_title" = "Chuyển đổi ảnh HEIC";
+"heic_empty_title" = "Đổi định dạng ảnh";

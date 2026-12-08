@@ -40,8 +40,8 @@ enum ImageFormat: String, CaseIterable {
         }
     }
 
-    /// HEIC → 다른 포맷 변환 화면에서 고를 수 있는 목적 포맷
-    static let conversionTargets: [ImageFormat] = [.jpeg, .png]
+    /// 확장자 변환 화면에서 고를 수 있는 목적 포맷 (HEIC는 지원 기기에서만)
+    static var conversionTargets: [ImageFormat] { supportedOutputFormats }
 
     /// UserDefaults 저장용 키 값으로부터 생성
     static func from(storedValue: String?) -> ImageFormat {

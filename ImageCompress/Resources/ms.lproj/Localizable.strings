@@ -50,14 +50,14 @@
 "update_new_version" = "Kemas kini ke versi terkini";
 
 "error" = "Ralat";
-"heic_convert" = "Tukar HEIC";
+"heic_convert" = "Tukar Format";
 "heic_conversion_title" = "Penukaran HEIC → JPEG";
-"heic_conversion_desc" = "Tukar berbilang imej HEIC kepada JPEG atau PNG secara pukal.";
+"heic_conversion_desc" = "Tukar format foto secara kelompok antara JPEG, PNG dan HEIC.";
 "select_images" = "Pilih Imej";
 "output_format" = "Format Output";
 "image_quality" = "Kualiti Imej";
 "high" = "Tinggi";
-"convert" = "Tukar";
+"convert" = "Tukar & Simpan";
 "save_all" = "Simpan Semua";
 "save_complete" = "Simpan Selesai";
 "images_saved_format" = "%d imej telah disimpan.";
@@ -100,4 +100,4 @@
 "strip_metadata" = "Buang lokasi & maklumat pengambilan";
 "strip_metadata_footer" = "Apabila dihidupkan, lokasi GPS dan butiran kamera dibuang semasa menyimpan atau berkongsi. Matikan untuk mengekalkannya.";
 "advanced_settings" = "Lanjutan";
-"heic_empty_title" = "Tukar foto HEIC";
+"heic_empty_title" = "Tukar format foto anda";

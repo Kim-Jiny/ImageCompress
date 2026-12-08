@@ -208,19 +208,9 @@ final class HEICConversionViewController: UIViewController {
     private lazy var convertButton: UIButton = {
         let button = Theme.primaryButton(
             title: NSLocalizedString("convert", comment: ""),
-            symbol: "arrow.triangle.2.circlepath"
-        )
-        button.addTarget(self, action: #selector(convertTapped), for: .touchUpInside)
-        return button
-    }()
-
-    private lazy var saveButton: UIButton = {
-        let button = Theme.primaryButton(
-            title: NSLocalizedString("save_all", comment: ""),
             symbol: "arrow.down.to.line"
         )
-        button.addTarget(self, action: #selector(saveTapped), for: .touchUpInside)
-        button.isHidden = true
+        button.addTarget(self, action: #selector(convertTapped), for: .touchUpInside)
         return button
     }()
 
@@ -228,10 +218,9 @@ final class HEICConversionViewController: UIViewController {
         let bar = UIView()
         bar.backgroundColor = Theme.background
 
-        let stack = UIStackView(arrangedSubviews: [convertButton, saveButton])
+        let stack = UIStackView(arrangedSubviews: [convertButton])
         stack.axis = .horizontal
         stack.spacing = 12
-        stack.distribution = .fillEqually
         stack.translatesAutoresizingMaskIntoConstraints = false
         bar.addSubview(stack)
 
@@ -345,8 +334,11 @@ final class HEICConversionViewController: UIViewController {
         }
 
         viewModel.isSaving.observe(on: self) { [weak self] isSaving in
-            self?.saveButton.isEnabled = !isSaving
-            self?.saveButton.configuration?.showsActivityIndicator = isSaving
+            guard let self else { return }
+            self.addButton.isEnabled = !isSaving
+            self.formatSegment.isEnabled = !isSaving
+            self.qualitySegment.isEnabled = !isSaving
+            self.updateConvertButtonState()
         }
 
         // 1회성 이벤트는 클로저로 받는다. (Observable이면 화면 재진입 시 지난 알럿이 다시 뜬다)
@@ -384,10 +376,6 @@ final class HEICConversionViewController: UIViewController {
 
     @objc private func convertTapped() {
         viewModel.convertAll()
-    }
-
-    @objc private func saveTapped() {
-        viewModel.saveAll()
     }
 
     // MARK: - Rendering
@@ -429,17 +417,21 @@ final class HEICConversionViewController: UIViewController {
         updateConvertButtonState()
     }
 
+    /// 진행률/결과 카드가 화면 밖에 생기면 버튼이 반응 없는 것처럼 보이므로 보이는 위치로 스크롤한다.
+    private func reveal(_ card: UIView) {
+        DispatchQueue.main.async {
+            self.view.layoutIfNeeded()
+            let rect = card.convert(card.bounds, to: self.scrollView).insetBy(dx: 0, dy: -16)
+            self.scrollView.scrollRectToVisible(rect, animated: true)
+        }
+    }
+
     private func render(results: [ConversionResult]) {
         let hasResults = !results.isEmpty
 
         animate {
-            self.saveButton.isHidden = !hasResults
             self.resultCard.isHidden = !hasResults
         }
-
-        // 변환이 끝나면 다음에 누를 버튼은 "저장"이다. 변환 버튼은 보조 스타일로 낮춘다.
-        convertButton.configuration?.baseBackgroundColor = hasResults ? Theme.brandSoft : Theme.brand
-        convertButton.configuration?.baseForegroundColor = hasResults ? Theme.brand : Theme.onBrand
 
         guard hasResults else {
             resultLabel.text = nil
@@ -462,12 +454,14 @@ final class HEICConversionViewController: UIViewController {
             savedPercentage
         )
         Haptics.success()
+        reveal(resultCard)
     }
 
     private func render(progress: ConversionProgress?) {
         animate { self.progressCard.isHidden = progress == nil }
 
         guard let progress else { return }
+        if progress.current <= 1 { reveal(progressCard) }
         progressView.setProgress(Float(progress.fraction), animated: true)
         progressLabel.text = "\(progress.current)/\(progress.total) · \(progress.currentFileName)"
     }
@@ -480,9 +474,9 @@ final class HEICConversionViewController: UIViewController {
     }
 
     private func updateConvertButtonState(isConverting: Bool? = nil) {
-        let converting = isConverting ?? viewModel.isConverting.value
-        convertButton.isEnabled = !viewModel.selectedImages.value.isEmpty && !converting
-        convertButton.configuration?.showsActivityIndicator = converting
+        let busy = (isConverting ?? viewModel.isConverting.value) || viewModel.isSaving.value
+        convertButton.isEnabled = !viewModel.selectedImages.value.isEmpty && !busy
+        convertButton.configuration?.showsActivityIndicator = busy
     }
 
     private func showAlert(title: String, message: String) {

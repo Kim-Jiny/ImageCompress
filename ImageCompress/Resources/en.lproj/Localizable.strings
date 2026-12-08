@@ -53,14 +53,14 @@
 "error" = "Error";
 
 // HEIC Conversion
-"heic_convert" = "HEIC Convert";
+"heic_convert" = "Format Convert";
 "heic_conversion_title" = "HEIC → JPEG Conversion";
-"heic_conversion_desc" = "Batch convert multiple HEIC images to JPEG or PNG.";
+"heic_conversion_desc" = "Batch convert photos between JPEG, PNG and HEIC.";
 "select_images" = "Select Images";
 "output_format" = "Output Format";
 "image_quality" = "Image Quality";
 "high" = "High";
-"convert" = "Convert";
+"convert" = "Convert & Save";
 "save_all" = "Save All";
 "save_complete" = "Save Complete";
 "images_saved_format" = "%d images have been saved.";
@@ -105,4 +105,4 @@
 "strip_metadata" = "Remove location & shooting info";
 "strip_metadata_footer" = "When on, GPS location and camera details are removed when you save or share. Turn off to keep them.";
 "advanced_settings" = "Advanced";
-"heic_empty_title" = "Convert HEIC photos";
+"heic_empty_title" = "Change your photo format";

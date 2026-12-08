@@ -162,6 +162,11 @@ final class DefaultHEICConversionViewModel: HEICConversionViewModel {
                     )
                     self.onError?(message)
                 }
+
+                // 변환 후 저장: 성공한 결과가 있으면 바로 사진 앱에 저장한다.
+                if !result.results.isEmpty {
+                    self.saveAll()
+                }
             }
         )
     }

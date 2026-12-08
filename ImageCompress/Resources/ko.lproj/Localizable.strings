@@ -52,14 +52,14 @@
 "error" = "오류";
 
 // HEIC 변환
-"heic_convert" = "HEIC 변환";
+"heic_convert" = "확장자 변환";
 "heic_conversion_title" = "HEIC → JPEG 변환";
-"heic_conversion_desc" = "여러 HEIC 이미지를 JPEG 또는 PNG로 일괄 변환합니다.";
+"heic_conversion_desc" = "JPEG, PNG, HEIC 사이에서 사진 확장자를 일괄 변환합니다.";
 "select_images" = "이미지 선택";
 "output_format" = "출력 포맷";
 "image_quality" = "이미지 품질";
 "high" = "고품질";
-"convert" = "변환하기";
+"convert" = "변환 후 저장";
 "save_all" = "모두 저장";
 "save_complete" = "저장 완료";
 "images_saved_format" = "%d개 이미지가 저장되었습니다.";
@@ -104,4 +104,4 @@
 "strip_metadata" = "위치·촬영 정보 제거";
 "strip_metadata_footer" = "켜 두면 저장하거나 공유할 때 GPS 위치와 카메라 정보가 지워져요. 끄면 그대로 유지돼요.";
 "advanced_settings" = "고급 설정";
-"heic_empty_title" = "HEIC 사진을 변환하세요";
+"heic_empty_title" = "사진 확장자를 바꿔보세요";

@@ -50,14 +50,14 @@
 "update_new_version" = "Mettre à jour vers la dernière version";
 
 "error" = "Erreur";
-"heic_convert" = "Conversion HEIC";
+"heic_convert" = "Changer de format";
 "heic_conversion_title" = "Conversion HEIC → JPEG";
-"heic_conversion_desc" = "Convertissez plusieurs images HEIC en JPEG ou PNG par lot.";
+"heic_conversion_desc" = "Convertissez vos photos par lot entre JPEG, PNG et HEIC.";
 "select_images" = "Sélectionner des images";
 "output_format" = "Format de sortie";
 "image_quality" = "Qualité d'image";
 "high" = "Élevée";
-"convert" = "Convertir";
+"convert" = "Convertir et enregistrer";
 "save_all" = "Tout enregistrer";
 "save_complete" = "Enregistrement terminé";
 "images_saved_format" = "%d images ont été enregistrées.";
@@ -100,4 +100,4 @@
 "strip_metadata" = "Supprimer position et infos de prise de vue";
 "strip_metadata_footer" = "Activé, la position GPS et les infos de l’appareil sont supprimées à l’enregistrement ou au partage. Désactivez pour les conserver.";
 "advanced_settings" = "Avancé";
-"heic_empty_title" = "Convertissez vos photos HEIC";
+"heic_empty_title" = "Changez le format de vos photos";
