@@ -21,6 +21,8 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     ) {
         guard let windowScene = (scene as? UIWindowScene) else { return }
 
+        ImagePickerCoordinator.clearCache()
+
         let window = UIWindow(windowScene: windowScene)
         let navigationController = UINavigationController()
         window.rootViewController = navigationController

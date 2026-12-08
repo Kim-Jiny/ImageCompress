@@ -93,9 +93,10 @@ extension ImagePickerCoordinator: PHPickerViewControllerDelegate {
         for (index, result) in results.enumerated() {
             group.enter()
 
-            result.itemProvider.loadDataRepresentation(forTypeIdentifier: UTType.image.identifier) { data, _ in
+            // 파일로 받아 메모리 매핑한다. Data로 통째로 받으면 20~50장의 원본이 힙에 한꺼번에 올라간다.
+            result.itemProvider.loadFileRepresentation(forTypeIdentifier: UTType.image.identifier) { url, _ in
                 defer { group.leave() }
-                guard let data, !data.isEmpty else { return }
+                guard let url, let data = Self.mappedCopy(of: url) else { return }
 
                 let picked = Self.makePickedImage(
                     from: data,
@@ -122,6 +123,33 @@ extension ImagePickerCoordinator: PHPickerViewControllerDelegate {
     }
 
     // MARK: - Private Helpers
+
+    /// 선택한 이미지를 보관하는 임시 폴더
+    private static var cacheDirectory: URL {
+        FileManager.default.temporaryDirectory.appendingPathComponent("picked", isDirectory: true)
+    }
+
+    /// 앱 시작 시 호출해 지난 실행에서 남은 임시 파일을 지운다.
+    static func clearCache() {
+        try? FileManager.default.removeItem(at: cacheDirectory)
+    }
+
+    /// 시스템이 콜백 종료 후 지우는 파일을 우리 임시 폴더로 복사하고, 그 파일을 메모리 매핑해 돌려준다.
+    private static func mappedCopy(of source: URL) -> Data? {
+        let fileManager = FileManager.default
+        guard (try? fileManager.createDirectory(at: cacheDirectory, withIntermediateDirectories: true)) != nil else {
+            return nil
+        }
+
+        let destination = cacheDirectory.appendingPathComponent(UUID().uuidString)
+        do {
+            try fileManager.copyItem(at: source, to: destination)
+            let data = try Data(contentsOf: destination, options: .alwaysMapped)
+            return data.isEmpty ? nil : data
+        } catch {
+            return nil
+        }
+    }
 
     private static func makePickedImage(from data: Data, suggestedName: String?, index: Int) -> PickedImage {
         let source = CGImageSourceCreateWithData(data as CFData, [kCGImageSourceShouldCache: false] as CFDictionary)

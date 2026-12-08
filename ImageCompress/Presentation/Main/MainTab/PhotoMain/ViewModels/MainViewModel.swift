@@ -227,15 +227,25 @@ extension DefaultMainViewModel {
         updated.remove(at: index)
         images.value = updated
 
+        // 진행 중이던 재압축 결과에는 방금 지운 이미지가 포함돼 있다. 결과를 버려야 되살아나지 않는다.
+        let wasProcessing = isProcessing.value
+        processingToken &+= 1
+
         if updated.isEmpty {
             currentIndex.value = 0
             currentImage.value = nil
+            isProcessing.value = false
             return
         }
 
         let newIndex = min(currentIndex.value, updated.count - 1)
         currentIndex.value = newIndex
         currentImage.value = updated[newIndex]
+
+        // 남은 이미지는 현재 설정으로 다시 처리한다.
+        if wasProcessing {
+            reprocessAll()
+        }
     }
 
     func removeAllImages() {

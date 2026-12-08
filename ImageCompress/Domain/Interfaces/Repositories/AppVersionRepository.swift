@@ -18,7 +18,9 @@ final class DefaultAppVersionRepository: AppVersionRepository {
     private static let appStoreID = "6739937905"
 
     func fetchLatestAppStoreVersion(completion: @escaping (String?) -> Void) {
-        guard let url = URL(string: "https://itunes.apple.com/lookup?id=\(Self.appStoreID)") else {
+        // 스토어별로 노출 버전이 달라 국가를 지정하지 않으면 결과가 비는 경우가 있다.
+        let country = Locale.current.regionCode.map { "&country=\($0)" } ?? ""
+        guard let url = URL(string: "https://itunes.apple.com/lookup?id=\(Self.appStoreID)\(country)") else {
             completion(nil)
             return
         }

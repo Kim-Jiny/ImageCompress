@@ -93,6 +93,7 @@ final class DefaultHEICConversionViewModel: HEICConversionViewModel {
     func viewDidLoad() {}
 
     func selectImages(_ sender: UIViewController) {
+        guard !isConverting.value, !isSaving.value else { return }
         let coordinator = ImagePickerCoordinator(presenter: sender, maxSelection: maxSelection)
         coordinator.delegate = self
         imagePickerCoordinator = coordinator
@@ -100,6 +101,8 @@ final class DefaultHEICConversionViewModel: HEICConversionViewModel {
     }
 
     func removeImage(at index: Int) {
+        // 변환/저장 중에 목록을 바꾸면 끝난 결과가 현재 목록과 어긋난다.
+        guard !isConverting.value, !isSaving.value else { return }
         guard selectedImages.value.indices.contains(index) else { return }
 
         var images = selectedImages.value
@@ -112,19 +115,20 @@ final class DefaultHEICConversionViewModel: HEICConversionViewModel {
     }
 
     func removeAllImages() {
+        guard !isConverting.value, !isSaving.value else { return }
         selectedImages.value = []
         conversionResults.value = []
         conversionProgress.value = nil
     }
 
     func setOutputFormat(_ format: ImageFormat) {
-        guard outputFormat.value != format else { return }
+        guard !isConverting.value, outputFormat.value != format else { return }
         outputFormat.value = format
         conversionResults.value = []
     }
 
     func setQuality(_ newQuality: ImageQuality) {
-        guard quality.value != newQuality else { return }
+        guard !isConverting.value, quality.value != newQuality else { return }
         quality.value = newQuality
         conversionResults.value = []
     }

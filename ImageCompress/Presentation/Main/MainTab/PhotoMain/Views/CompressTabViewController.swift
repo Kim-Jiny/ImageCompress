@@ -391,7 +391,8 @@ final class CompressTabViewController: UIViewController, StoryboardInstantiable 
 
             viewModel.save { [weak self] outcome in
                 guard let self else { return }
-                self.saveBtn.isEnabled = true
+                // 저장하는 동안 재압축이 시작됐다면 계속 비활성으로 둔다.
+                self.saveBtn.isEnabled = !viewModel.isProcessing.value
                 self.present(outcome: outcome)
             }
         }
